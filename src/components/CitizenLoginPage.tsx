@@ -626,9 +626,10 @@ export const CitizenLoginPage: React.FC<CitizenLoginPageProps> = ({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Language Selector */}
-          <div className="flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 text-xs text-slate-700">
-            <Globe2 className="w-3.5 h-3.5 text-[#00003c]" />
+          {/* Digital India Bhashini Language Selector */}
+          <div className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200/80 px-2.5 py-1 rounded-lg border border-slate-200 text-xs text-slate-700 transition-colors">
+            <span className="text-[11px]">🇮🇳</span>
+            <span className="text-[10px] bg-amber-100 text-amber-900 font-extrabold px-1 rounded hidden sm:inline">भाषिणी</span>
             <select
               value={selectedLang}
               onChange={(e) => {
@@ -636,17 +637,18 @@ export const CitizenLoginPage: React.FC<CitizenLoginPageProps> = ({
                 setSelectedLang(newLang);
                 applyPageTranslation(newLang);
               }}
-              className="bg-transparent font-medium outline-none cursor-pointer text-xs max-w-[150px] sm:max-w-none"
+              className="bg-transparent font-medium outline-none cursor-pointer text-xs max-w-[150px] sm:max-w-none text-slate-800"
+              title="Digital India Bhashini (भाषिणी) - Select Indian Language"
             >
               <option value="en">English (Original)</option>
-              <optgroup label="🇮🇳 22 Scheduled Indian Languages">
+              <optgroup label="🇮🇳 22 Scheduled Indian Languages (भाषिणी)">
                 {SCHEDULED_INDIAN_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
                     {lang.nativeName} ({lang.name})
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="🇮🇳 Regional & Tribal Indian Languages">
+              <optgroup label="🇮🇳 Regional & Tribal Indian Languages (भाषिणी)">
                 {REGIONAL_INDIAN_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
                     {lang.nativeName} ({lang.name})

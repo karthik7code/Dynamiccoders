@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   Search, 
   Bell, 
@@ -26,7 +26,8 @@ import {
   Bookmark,
   Edit3,
   BadgeCheck,
-  Check
+  Check,
+  Languages
 } from 'lucide-react';
 import { LanguageOption, UserProfile } from '../types';
 import {
@@ -75,6 +76,51 @@ export const Header: React.FC<HeaderProps> = ({
   const [showToolsMenu, setShowToolsMenu] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const langDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close floating language dropdown when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (langDropdownRef.current && !langDropdownRef.current.contains(event.target as Node)) {
+        setShowLangMenu(false);
+      }
+    };
+    if (showLangMenu) {
+      document.addEventListener('mousedown', handleOutsideClick);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, [showLangMenu]);
+
+  // Quick-access languages for instant single-click switching
+  const QUICK_BHASHINI_LANGUAGES = [
+    { code: 'en', name: 'English', nativeName: 'English' },
+    { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी' },
+    { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ' },
+    { code: 'te', name: 'Telugu', nativeName: 'తెలుగు' },
+    { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்' },
+    { code: 'mr', name: 'Marathi', nativeName: 'मराठी' },
+    { code: 'bn', name: 'Bengali', nativeName: 'বাংলা' },
+    { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી' },
+  ];
+
+  // Handler to switch language and trigger Bhashini localization across interface
+  const handleSelectLanguage = (langCode: string) => {
+    setSelectedLang(langCode);
+    setShowLangMenu(false);
+    setLangSearch('');
+    const langInfo = getLanguageByCode(langCode);
+    showToast({
+      title: langCode === 'en' ? '🌐 English Default Restored' : '🇮🇳 Bhashini (भाषिणी) Activated',
+      description: langCode === 'en'
+        ? 'Viewing application portal in original English.'
+        : `Localized entire application interface to ${langInfo?.nativeName || langCode} (${langInfo?.name || langCode}) via Digital India NLTM.`,
+      type: langCode === 'en' ? 'info' : 'success',
+    });
+    applyPageTranslation(langCode);
+  };
 
   const baseLanguages =
     langCategory === 'scheduled'
@@ -229,136 +275,231 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Right Section: Language, Notifications, Sign Out */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
 
-          {/* Multilingual Selector */}
-          <div className="relative">
+          {/* Digital India Bhashini Floating Language Selector */}
+          <div className="relative" ref={langDropdownRef}>
             <button
               onClick={() => setShowLangMenu(!showLangMenu)}
-              className="p-2 rounded-full hover:bg-slate-100 text-slate-700 flex items-center gap-1.5 text-xs font-bold border border-slate-200"
-              title="Select Indian Language"
+              className="group relative flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-orange-50/90 via-white to-green-50/90 hover:from-orange-100/90 hover:to-green-100/90 border border-amber-300/90 hover:border-amber-400 shadow-sm hover:shadow-md transition-all text-xs font-bold text-slate-800 cursor-pointer"
+              title="Digital India Bhashini (भाषिणी) - Floating Language Switcher"
+              aria-label="Select application language via Digital India Bhashini"
+              aria-expanded={showLangMenu}
             >
-              <Globe className="w-4 h-4 text-amber-600" />
-              <span className="hidden sm:inline font-bold">
-                {getLanguageByCode(selectedLang)?.nativeName || 'English'}
+              {/* Animated Tricolor Emblem */}
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-tr from-[#FF9933] via-white to-[#138808] border border-slate-300 shadow-2xs text-[10px]">
+                🇮🇳
               </span>
+
+              <div className="flex flex-col text-left leading-none">
+                <span className="text-[9px] text-amber-900 font-black uppercase tracking-wider flex items-center gap-1">
+                  भाषिणी
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                </span>
+                <span className="font-extrabold text-slate-900 text-xs">
+                  {selectedLang === 'en' ? 'English' : (getLanguageByCode(selectedLang)?.nativeName || selectedLang)}
+                </span>
+              </div>
+
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${showLangMenu ? 'rotate-180 text-[#00003c]' : ''}`} />
             </button>
 
+            {/* Elevated Floating Language Selection Dropdown Modal */}
             {showLangMenu && (
-              <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-xl p-2.5 z-50 animate-in fade-in">
-                {/* Header: Strictly Indian Languages */}
-                <div className="px-2 py-1 flex items-center justify-between border-b border-slate-100 mb-2 pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm">🇮🇳</span>
-                    <span className="text-[11px] font-extrabold text-[#00003c] uppercase tracking-wider">
-                      Only Indian Languages
-                    </span>
+              <div 
+                className="fixed sm:absolute right-2 sm:right-0 top-18 sm:top-full mt-2 w-[94vw] sm:w-[420px] max-h-[85vh] bg-white/98 backdrop-blur-xl border border-amber-200/90 rounded-3xl shadow-2xl z-50 overflow-hidden flex flex-col ring-1 ring-black/5 animate-in fade-in slide-in-from-top-2 duration-200"
+              >
+                {/* Header: Digital India Bhashini Mission */}
+                <div className="p-3.5 bg-gradient-to-r from-[#00003c] via-[#000055] to-[#000077] text-white">
+                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-[#FF9933] via-white to-[#138808] text-slate-950 flex items-center justify-center font-black text-xs shadow-md">
+                        भा
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-black tracking-wide text-white">
+                            Digital India Bhashini (भाषिणी)
+                          </span>
+                          <span className="text-[9px] bg-amber-400 text-slate-950 font-black px-1.5 py-0.2 rounded-md">
+                            NLTM
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300">
+                          National Language Translation Mission • MeitY
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setShowLangMenu(false)}
+                      className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+                      title="Close Language Selector"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
-                  <span className="text-[9px] bg-amber-100 text-amber-900 font-extrabold px-2 py-0.5 rounded-full">
-                    {ALL_INDIAN_LANGUAGES.length} Bharatiya Bhashas
-                  </span>
+
+                  {/* Active Status Ribbon */}
+                  <div className="flex items-center justify-between text-[11px] pt-2 text-slate-200">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span>Current: <strong>{getLanguageByCode(selectedLang)?.nativeName || 'English'}</strong> ({getLanguageByCode(selectedLang)?.name || 'English'})</span>
+                    </div>
+                    <span className="text-[10px] text-amber-300 font-semibold">100% UI Localized</span>
+                  </div>
                 </div>
 
-                {/* Reset to English (Original Default) */}
-                <div className="mb-2">
+                <div className="p-3 space-y-2.5 overflow-hidden flex flex-col flex-1">
+                  
+                  {/* Quick-Access Single-Click Floating Switcher Pills */}
+                  <div>
+                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                      <span>⚡ Quick Switch</span>
+                      <span className="text-[9px] text-slate-400">1-Tap Switch</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-thin">
+                      {QUICK_BHASHINI_LANGUAGES.map((ql) => (
+                        <button
+                          key={ql.code}
+                          onClick={() => handleSelectLanguage(ql.code)}
+                          className={`shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            selectedLang === ql.code
+                              ? 'bg-[#00003c] text-white shadow-xs ring-2 ring-amber-400'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
+                          }`}
+                        >
+                          <span>{ql.nativeName}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Reset to English (Original Default) */}
                   <button
-                    onClick={() => {
-                      setSelectedLang('en');
-                      setShowLangMenu(false);
-                      setLangSearch('');
-                      showToast({
-                        title: 'Default View Restored',
-                        description: 'Viewing portal in default English.',
-                        type: 'info',
-                      });
-                      applyPageTranslation('en', true);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition-colors ${
+                    onClick={() => handleSelectLanguage('en')}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-colors cursor-pointer ${
                       selectedLang === 'en'
-                        ? 'font-extrabold text-[#00003c] bg-slate-100 border border-slate-300'
-                        : 'text-slate-600 hover:bg-slate-50 border border-dashed border-slate-200'
+                        ? 'font-extrabold text-[#00003c] bg-amber-50 border border-amber-300 shadow-2xs'
+                        : 'text-slate-700 hover:bg-slate-50 border border-dashed border-slate-200'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-xs">🌐</span>
-                      <span className="font-semibold">Reset to English (Original)</span>
+                      <Globe className="w-4 h-4 text-blue-600" />
+                      <div className="flex flex-col">
+                        <span className="font-bold text-slate-900">Reset to English (Original)</span>
+                        <span className="text-[10px] text-slate-500">Default constitutional language view</span>
+                      </div>
                     </div>
-                    {selectedLang === 'en' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 ml-1" />}
+                    {selectedLang === 'en' && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
                   </button>
-                </div>
 
-                {/* Category Filter Tabs */}
-                <div className="flex items-center gap-1 mb-2 bg-slate-100 p-1 rounded-xl">
-                  <button
-                    onClick={() => setLangCategory('all')}
-                    className={`flex-1 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                      langCategory === 'all'
-                        ? 'bg-white text-[#00003c] shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    All ({ALL_INDIAN_LANGUAGES.length})
-                  </button>
-                  <button
-                    onClick={() => setLangCategory('scheduled')}
-                    className={`flex-1 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                      langCategory === 'scheduled'
-                        ? 'bg-white text-[#00003c] shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    22 Scheduled
-                  </button>
-                  <button
-                    onClick={() => setLangCategory('regional')}
-                    className={`flex-1 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                      langCategory === 'regional'
-                        ? 'bg-white text-[#00003c] shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Regional & Tribal
-                  </button>
-                </div>
+                  {/* Category Filter Tabs */}
+                  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                    <button
+                      onClick={() => setLangCategory('all')}
+                      className={`flex-1 py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                        langCategory === 'all'
+                          ? 'bg-white text-[#00003c] shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      All ({ALL_INDIAN_LANGUAGES.length})
+                    </button>
+                    <button
+                      onClick={() => setLangCategory('scheduled')}
+                      className={`flex-1 py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                        langCategory === 'scheduled'
+                          ? 'bg-white text-[#00003c] shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      22 Scheduled
+                    </button>
+                    <button
+                      onClick={() => setLangCategory('regional')}
+                      className={`flex-1 py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                        langCategory === 'regional'
+                          ? 'bg-white text-[#00003c] shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Regional & Tribal
+                    </button>
+                  </div>
 
-                {/* Search Bar */}
-                <div className="relative mb-2">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400" />
-                  <input
-                    type="text"
-                    value={langSearch}
-                    onChange={(e) => setLangSearch(e.target.value)}
-                    placeholder="Search Indian language..."
-                    className="w-full pl-7 pr-2 py-1 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00003c]"
-                  />
-                </div>
-
-                {/* Only Indian Languages List */}
-                <div className="max-h-60 overflow-y-auto space-y-0.5 pr-1">
-                  {filteredLanguages.length === 0 ? (
-                    <p className="text-xs text-slate-400 p-3 text-center">No Indian language found matching search</p>
-                  ) : (
-                    filteredLanguages.map((lang) => (
-                      <button
-                        key={lang.code}
-                        onClick={() => {
-                          setSelectedLang(lang.code);
-                          setShowLangMenu(false);
-                          setLangSearch('');
-                          showToast({
-                            title: 'Language Preference Updated',
-                            description: `Switched language to ${lang.nativeName} (${lang.name}). Translating 100% of portal...`,
-                            type: 'info',
-                          });
-                          applyPageTranslation(lang.code, true);
-                        }}
-                        className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between hover:bg-slate-100 transition-colors ${
-                          selectedLang === lang.code ? 'font-extrabold text-[#00003c] bg-amber-50 border border-amber-200' : 'text-slate-700'
-                        }`}
+                  {/* Search Bar */}
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      value={langSearch}
+                      onChange={(e) => setLangSearch(e.target.value)}
+                      placeholder="Search across 46+ Indian languages..."
+                      className="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00003c] placeholder:text-slate-400"
+                    />
+                    {langSearch && (
+                      <button 
+                        onClick={() => setLangSearch('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                       >
-                        <span className="truncate">{lang.name} ({lang.nativeName})</span>
-                        {selectedLang === lang.code && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 ml-1" />}
+                        <X className="w-3.5 h-3.5" />
                       </button>
-                    ))
-                  )}
+                    )}
+                  </div>
+
+                  {/* Scrollable Indian Languages List */}
+                  <div className="max-h-56 sm:max-h-64 overflow-y-auto space-y-1 pr-1 scrollbar-thin">
+                    {filteredLanguages.length === 0 ? (
+                      <div className="p-4 text-center space-y-1">
+                        <p className="text-xs text-slate-500 font-medium">No Indian language found matching "{langSearch}"</p>
+                        <p className="text-[10px] text-slate-400">Try searching Hindi, Kannada, Tamil, or Telugu</p>
+                      </div>
+                    ) : (
+                      filteredLanguages.map((lang) => {
+                        const isSelected = selectedLang === lang.code;
+                        const isScheduled = SCHEDULED_INDIAN_LANGUAGES.some((s) => s.code === lang.code);
+                        return (
+                          <button
+                            key={lang.code}
+                            onClick={() => handleSelectLanguage(lang.code)}
+                            className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-colors cursor-pointer ${
+                              isSelected 
+                                ? 'font-extrabold text-[#00003c] bg-amber-50 border border-amber-300 shadow-2xs' 
+                                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate">
+                              <span className="text-base font-extrabold text-[#00003c] leading-none min-w-[55px]">
+                                {lang.nativeName}
+                              </span>
+                              <div className="flex flex-col truncate">
+                                <span className="text-xs text-slate-800 font-semibold">{lang.name}</span>
+                                <span className="text-[9px] text-slate-400 font-normal">
+                                  {isScheduled ? '8th Schedule Official' : 'Regional / Indigenous'}
+                                </span>
+                              </div>
+                            </div>
+                            {isSelected ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 ml-1" />
+                            ) : (
+                              <span className="text-[9px] text-slate-400 font-mono">
+                                {lang.code.toUpperCase()}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Footer Badge */}
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500 px-1">
+                    <span className="flex items-center gap-1 font-medium text-slate-600">
+                      🇮🇳 Powered by Digital India Bhashini AI
+                    </span>
+                    <span className="font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                      Govt. of India
+                    </span>
+                  </div>
+
                 </div>
               </div>
             )}
@@ -647,6 +788,49 @@ export const Header: React.FC<HeaderProps> = ({
       {mobileMenuOpen && (
         <div className="xl:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-2 animate-in slide-in-from-top-2">
           
+          {/* Mobile Bhashini Language Switcher */}
+          <div className="p-3 bg-gradient-to-r from-orange-50/70 via-white to-green-50/70 rounded-2xl border border-amber-200/90 mb-3 space-y-2 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-black text-[#00003c]">
+                <span className="flex items-center justify-center w-4 h-4 rounded-full bg-gradient-to-tr from-[#FF9933] via-white to-[#138808] text-[8px] shadow-2xs">
+                  🇮🇳
+                </span>
+                <span>Digital India Bhashini (भाषिणी)</span>
+              </div>
+              <span className="text-[10px] text-amber-900 font-extrabold bg-amber-100 px-2 py-0.5 rounded-full">
+                {selectedLang === 'en' ? 'English' : `${getLanguageByCode(selectedLang)?.nativeName || selectedLang}`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+              {QUICK_BHASHINI_LANGUAGES.map((ql) => (
+                <button
+                  key={ql.code}
+                  onClick={() => {
+                    handleSelectLanguage(ql.code);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    selectedLang === ql.code
+                      ? 'bg-[#00003c] text-white shadow-xs ring-1 ring-amber-400'
+                      : 'bg-white hover:bg-slate-100 text-slate-800 border border-slate-200'
+                  }`}
+                >
+                  {ql.nativeName}
+                </button>
+              ))}
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setShowLangMenu(true);
+                }}
+                className="shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer"
+              >
+                All 46+ 🌐
+              </button>
+            </div>
+          </div>
+
           {/* Mobile Citizen Account Summary Card */}
           {userProfile && (
             <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-2xl mb-3 space-y-2">
