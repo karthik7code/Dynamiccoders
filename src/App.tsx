@@ -393,9 +393,9 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col justify-between">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 text-slate-900 font-sans flex flex-col justify-between">
       
-      <div>
+      <div className="min-w-0 w-full">
         {/* Real-time WebSocket Live Alert Ticker */}
         <WebSocketLiveTicker userState={userProfile?.state || 'All India'} />
 

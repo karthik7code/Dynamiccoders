@@ -6,10 +6,6 @@ import {
   Users,
   ShieldCheck,
   RefreshCw,
-  Globe,
-  Building2,
-  MapPin,
-  Layers,
   PlusCircle,
   BarChart3,
 } from 'lucide-react';
@@ -21,7 +17,6 @@ interface AdminTaskBarProps {
   setActiveTab: (tab: string) => void;
   stats: any;
   onRefresh: () => Promise<void> | void;
-  onSwitchPersona: (email: string) => void;
 }
 
 export const AdminTaskBar: React.FC<AdminTaskBarProps> = ({
@@ -30,7 +25,6 @@ export const AdminTaskBar: React.FC<AdminTaskBarProps> = ({
   setActiveTab,
   stats,
   onRefresh,
-  onSwitchPersona,
 }) => {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -95,39 +89,6 @@ export const AdminTaskBar: React.FC<AdminTaskBarProps> = ({
     },
   ];
 
-  const tierPersonas = [
-    {
-      role: 'CENTRAL_ADMIN',
-      tierNumber: 'Tier 1',
-      title: 'Central',
-      scope: 'National (All-India)',
-      email: 'central.admin@janai.gov.in',
-      icon: Globe,
-      activeColor: 'bg-blue-900 text-white border-blue-900 shadow-xs',
-      inactiveColor: 'text-slate-700 hover:bg-slate-100 border-transparent',
-    },
-    {
-      role: 'STATE_ADMIN',
-      tierNumber: 'Tier 2',
-      title: 'State (KA)',
-      scope: 'Karnataka (31 Dist.)',
-      email: 'karnataka.admin@janai.gov.in',
-      icon: Building2,
-      activeColor: 'bg-emerald-800 text-white border-emerald-800 shadow-xs',
-      inactiveColor: 'text-slate-700 hover:bg-slate-100 border-transparent',
-    },
-    {
-      role: 'LOCAL_ADMIN',
-      tierNumber: 'Tier 3',
-      title: 'Local (MYS)',
-      scope: 'Mysuru Seva Kendra',
-      email: 'mysuru.local@janai.gov.in',
-      icon: MapPin,
-      activeColor: 'bg-amber-700 text-white border-amber-700 shadow-xs',
-      inactiveColor: 'text-slate-700 hover:bg-slate-100 border-transparent',
-    },
-  ];
-
   return (
     <div
       id="admin-portal-taskbar"
@@ -175,35 +136,8 @@ export const AdminTaskBar: React.FC<AdminTaskBarProps> = ({
             })}
           </div>
 
-          {/* RIGHT: TASKBAR CONTROLS (Tier Quick-Switch, Sync, and Ingest Action) */}
+          {/* RIGHT: TASKBAR CONTROLS (Sync and Ingest Action) */}
           <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0 pt-1 lg:pt-0 border-t lg:border-t-0 border-slate-100">
-            
-            {/* Quick 3-Tier Authority Switcher Segmented Control */}
-            <div className="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 gap-0.5">
-              <div className="hidden sm:flex items-center gap-1 pl-1.5 pr-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <Layers className="w-3.5 h-3.5 text-slate-400" />
-                <span>Tier:</span>
-              </div>
-
-              {tierPersonas.map((persona) => {
-                const isSelected = currentAdmin.role === persona.role;
-                const Icon = persona.icon;
-                return (
-                  <button
-                    key={persona.role}
-                    type="button"
-                    onClick={() => onSwitchPersona(persona.email)}
-                    title={`Switch authority to ${persona.tierNumber}: ${persona.scope}`}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                      isSelected ? persona.activeColor : persona.inactiveColor
-                    }`}
-                  >
-                    <Icon className="w-3 h-3 shrink-0" />
-                    <span>{persona.title}</span>
-                  </button>
-                );
-              })}
-            </div>
 
             {/* Sync & Refresh Button */}
             <button

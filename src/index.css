@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+@layer base {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+}
+
 @theme {
   --color-primary: #031636;
   --color-primary-container: #1a2b4c;

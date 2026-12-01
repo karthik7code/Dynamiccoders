@@ -638,10 +638,9 @@ export async function verifyDocumentTamperStatus(docItem: DocumentWalletItem): P
 
 export const PRESET_FIREBASE_ADMINS: AdminUser[] = [
   {
-    id: 'admin_super_dynamiccode_001',
-    email: 'dynamiccode@gmail.com',
-    name: 'Super Administrator',
-    phone: '+91 98765 43210',
+    id: 'admin_owner_karthik_001',
+    email: 'karthikgondhali@gmail.com',
+    name: 'Karthik Gondhali',
     role: 'CENTRAL_ADMIN',
     scopeLevel: 'INDIA',
     permissions: [
@@ -665,85 +664,15 @@ export const PRESET_FIREBASE_ADMINS: AdminUser[] = [
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: new Date().toISOString(),
   },
-  {
-    id: 'admin_central_001',
-    email: 'central.admin@janai.gov.in',
-    name: 'Dr. Rajiv Sharma',
-    phone: '+91 98100 12345',
-    role: 'CENTRAL_ADMIN',
-    scopeLevel: 'INDIA',
-    permissions: [
-      'READ_SCHEME',
-      'CREATE_SCHEME',
-      'UPDATE_SCHEME',
-      'DELETE_SCHEME',
-      'PUBLISH_SCHEME',
-      'APPROVE_SCHEME',
-      'REJECT_SCHEME',
-      'ARCHIVE_SCHEME',
-      'MANAGE_STATE_ADMINS',
-      'MANAGE_LOCAL_ADMINS',
-      'VIEW_ANALYTICS',
-      'MANAGE_HELP_CENTRES',
-      'VIEW_APPLICATIONS',
-      'MANAGE_APPLICATIONS',
-      'VIEW_AUDIT_LOGS',
-    ],
-    status: 'ACTIVE',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'admin_state_ka_001',
-    email: 'karnataka.admin@janai.gov.in',
-    name: 'Smt. Priya Rao',
-    phone: '+91 98450 54321',
-    role: 'STATE_ADMIN',
-    scopeLevel: 'STATE',
-    state: 'Karnataka',
-    permissions: [
-      'READ_SCHEME',
-      'CREATE_SCHEME',
-      'UPDATE_SCHEME',
-      'PUBLISH_SCHEME',
-      'APPROVE_SCHEME',
-      'REJECT_SCHEME',
-      'MANAGE_LOCAL_ADMINS',
-      'VIEW_ANALYTICS',
-      'VIEW_APPLICATIONS',
-      'MANAGE_APPLICATIONS',
-      'VIEW_AUDIT_LOGS',
-    ],
-    status: 'ACTIVE',
-    createdAt: '2026-01-15T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'admin_local_mys_001',
-    email: 'mysuru.local@janai.gov.in',
-    name: 'Shri. Ramesh Hegde',
-    phone: '+91 99001 98765',
-    role: 'LOCAL_ADMIN',
-    scopeLevel: 'DISTRICT',
-    state: 'Karnataka',
-    district: 'Mysuru',
-    permissions: [
-      'READ_SCHEME',
-      'CREATE_SCHEME',
-      'VIEW_ANALYTICS',
-      'VIEW_APPLICATIONS',
-      'MANAGE_APPLICATIONS',
-    ],
-    status: 'ACTIVE',
-    createdAt: '2026-02-01T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  }
 ];
 
 /**
  * Save or Register Admin Profile in Firebase Firestore
  */
 export async function saveAdminToFirestore(admin: AdminUser): Promise<{ success: boolean; id: string }> {
+  if (admin.email.trim().toLowerCase() !== 'karthikgondhali@gmail.com') {
+    throw new Error('Admin portal access is restricted to the authorized owner email.');
+  }
   try {
     const docRef = doc(db, ADMINS_COLLECTION, admin.id);
     await setDoc(docRef, {
@@ -758,28 +687,29 @@ export async function saveAdminToFirestore(admin: AdminUser): Promise<{ success:
 }
 
 /**
- * Find Admin Profile in Firebase Firestore by Email or ID
+ * Find Admin Profile in Firebase Firestore by Email or ID (owner email only)
  */
 export async function getAdminFromFirestore(emailOrId: string): Promise<AdminUser | null> {
   const clean = (emailOrId || '').trim().toLowerCase();
-  
-  // 1. Check preset officers
   const preset = PRESET_FIREBASE_ADMINS.find(
     (a) => a.email.toLowerCase() === clean || a.id.toLowerCase() === clean
   );
 
+  if (!preset) {
+    return null;
+  }
+
   try {
-    // Check direct doc ID
-    if (preset) {
-      const docRef = doc(db, ADMINS_COLLECTION, preset.id);
-      const snap = await getDoc(docRef);
-      if (snap.exists()) {
-        return snap.data() as AdminUser;
+    const docRef = doc(db, ADMINS_COLLECTION, preset.id);
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const data = snap.data() as AdminUser;
+      if (data.email?.toLowerCase() === preset.email.toLowerCase()) {
+        return data;
       }
     }
 
-    // Query by email in Firestore
-    const q = query(collection(db, ADMINS_COLLECTION), where('email', '==', clean));
+    const q = query(collection(db, ADMINS_COLLECTION), where('email', '==', preset.email));
     const qSnap = await getDocs(q);
     if (!qSnap.empty) {
       return qSnap.docs[0].data() as AdminUser;
@@ -788,13 +718,8 @@ export async function getAdminFromFirestore(emailOrId: string): Promise<AdminUse
     console.warn('Firestore admin fetch warning:', err);
   }
 
-  // If preset exists, store it into Firestore for future persistence and return
-  if (preset) {
-    saveAdminToFirestore(preset).catch(() => {});
-    return preset;
-  }
-
-  return null;
+  saveAdminToFirestore(preset).catch(() => {});
+  return preset;
 }
 
 /**
@@ -815,13 +740,10 @@ export async function authenticateAdminBiometricInFirebase(
     cryptoAssertionHash: string;
   };
 }> {
-  const cleanEmail = (email || '').trim().toLowerCase() || 'dynamiccode@gmail.com';
-  
-  // Find or fallback to preset officer
-  let admin = await getAdminFromFirestore(cleanEmail);
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const admin = await getAdminFromFirestore(cleanEmail);
   if (!admin) {
-    // Default fallback to Super Admin
-    admin = PRESET_FIREBASE_ADMINS[0];
+    throw new Error('Unauthorized: Admin portal access is restricted to karthikgondhali@gmail.com.');
   }
 
   const nowIso = new Date().toISOString();

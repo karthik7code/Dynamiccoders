@@ -615,7 +615,7 @@ export const CitizenLoginPage: React.FC<CitizenLoginPageProps> = ({
   };
 
   return (
-    <div className="bg-[#f3f4f5] min-h-screen flex flex-col font-sans text-[#191c1d] justify-between selection:bg-[#00003c] selection:text-white">
+    <div className="bg-[#f3f4f5] min-h-screen w-full max-w-full overflow-x-clip flex flex-col font-sans text-[#191c1d] justify-between selection:bg-[#00003c] selection:text-white">
       {/* Top Bar for Citizens */}
       <header className="w-full bg-white border-b border-slate-200 px-4 sm:px-8 py-3 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-3">
@@ -1091,7 +1091,7 @@ export const CitizenLoginPage: React.FC<CitizenLoginPageProps> = ({
                 ))}
               </div>
 
-              {/* Super Admin Direct Access Highlight */}
+              {/* Admin Portal Access */}
               {onSwitchToAdminPortal && (
                 <button
                   type="button"
@@ -1104,13 +1104,10 @@ export const CitizenLoginPage: React.FC<CitizenLoginPageProps> = ({
                     </div>
                     <div>
                       <div className="text-xs font-bold text-purple-200 group-hover:text-white flex items-center gap-1.5">
-                        <span>Super Administrator (You)</span>
-                        <span className="bg-purple-500/30 text-purple-300 text-[9px] uppercase px-1.5 py-0.2 rounded font-mono">
-                          dynamiccode@gmail.com
-                        </span>
+                        <span>Administrator Portal</span>
                       </div>
                       <div className="text-[10px] text-purple-300/80">
-                        Click here to login as Super Admin with full national permissions
+                        Restricted sign-in for authorized administrator
                       </div>
                     </div>
                   </div>

@@ -1,5 +1,6 @@
+import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
-import { findAdminById, findAdminByEmail } from '../db/admins';
+import { findAdminById, isAllowedAdminEmail } from '../db/admins';
 import type { AdminUser, AdminRole, AdminPermission } from '../types';
 
 // Extended Express Request interface
@@ -7,7 +8,7 @@ export interface AuthenticatedAdminRequest extends Request {
   admin?: AdminUser;
 }
 
-// Simple signed token generator & parser for prototype government authentication
+// HMAC-signed token generator & parser for government administrator authentication
 const JWT_SECRET = process.env.ADMIN_JWT_SECRET || 'janai_gov_admin_secure_secret_key_2026';
 
 export function signAdminToken(admin: AdminUser): string {
@@ -20,17 +21,40 @@ export function signAdminToken(admin: AdminUser): string {
     district: admin.district,
     exp: Date.now() + 24 * 60 * 60 * 1000, // 24 hours
   };
-  const str = Buffer.from(JSON.stringify(payload)).toString('base64');
-  return `janai_admin_${str}`;
+  const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', JWT_SECRET)
+    .update(payloadB64)
+    .digest('base64url');
+  return `janai_admin_${payloadB64}.${signature}`;
 }
 
 export function verifyAdminToken(token: string): { id: string; email: string; role: AdminRole; state?: string; district?: string } | null {
   try {
     if (!token.startsWith('janai_admin_')) return null;
-    const jsonStr = Buffer.from(token.replace('janai_admin_', ''), 'base64').toString('utf-8');
+    const rawToken = token.slice('janai_admin_'.length);
+    const parts = rawToken.split('.');
+    if (parts.length !== 2) return null;
+
+    const [payloadB64, signature] = parts;
+    const expectedSig = crypto
+      .createHmac('sha256', JWT_SECRET)
+      .update(payloadB64)
+      .digest('base64url');
+
+    const sigBuf = Buffer.from(signature);
+    const expectedBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+      return null;
+    }
+
+    const jsonStr = Buffer.from(payloadB64, 'base64url').toString('utf-8');
     const payload = JSON.parse(jsonStr);
     if (payload.exp && payload.exp < Date.now()) {
       return null; // Expired
+    }
+    if (!isAllowedAdminEmail(payload.email)) {
+      return null;
     }
     return payload;
   } catch (e) {
@@ -40,7 +64,7 @@ export function verifyAdminToken(token: string): { id: string; email: string; ro
 
 /**
  * Middleware: Verify Admin Authentication
- * Rejects unauthenticated requests with HTTP 401
+ * Rejects unauthenticated requests with HTTP 401 and unauthorized emails with HTTP 403
  */
 export async function requireAdminAuth(req: AuthenticatedAdminRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
@@ -64,11 +88,11 @@ export async function requireAdminAuth(req: AuthenticatedAdminRequest, res: Resp
   }
 
   const admin = await findAdminById(tokenPayload.id);
-  if (!admin || admin.status === 'DISABLED') {
+  if (!admin || admin.status === 'DISABLED' || !isAllowedAdminEmail(admin.email)) {
     return res.status(403).json({
       success: false,
-      error: 'ACCOUNT_DISABLED',
-      message: 'Government administrator account is not active.',
+      error: 'UNAUTHORIZED_ADMIN_EMAIL',
+      message: 'Access restricted to authorized administrator email only.',
     });
   }
 

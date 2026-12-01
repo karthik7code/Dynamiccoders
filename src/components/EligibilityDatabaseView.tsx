@@ -351,7 +351,7 @@ export function EligibilityDatabaseView({
         </div>
 
         {/* Search Bar */}
-        <div className="relative min-w-[260px] flex-1 max-w-md">
+        <div className="relative min-w-0 w-full sm:min-w-[260px] flex-1 max-w-md">
           <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
           <input
             type="text"

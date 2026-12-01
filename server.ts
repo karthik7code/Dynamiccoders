@@ -18,6 +18,8 @@ import {
   AuthenticatedAdminRequest,
 } from './src/middleware/adminAuth';
 import {
+  ALLOWED_ADMIN_EMAIL,
+  isAllowedAdminEmail,
   findAdminByEmail,
   findAdminById,
   saveAdmin,
@@ -2895,15 +2897,25 @@ app.post('/api/gemini/generate', async (req, res) => {
 // GOVERNMENT ADMINISTRATION API ROUTES
 // =========================================================================
 
+const ADMIN_PORTAL_PASSWORD = process.env.ADMIN_PORTAL_PASSWORD || 'admin@0864';
+
 /**
- * 1. Admin Authentication Login
+ * 1. Admin Authentication Login (Restricted solely to ALLOWED_ADMIN_EMAIL)
  */
 app.post('/api/admin/auth/login', async (req, res) => {
   try {
     const { email, identifier, password, authMethod } = req.body;
-    const loginIdentifier = (identifier || email || '').trim();
+    const loginIdentifier = (identifier || email || '').trim().toLowerCase();
     if (!loginIdentifier) {
-      return res.status(400).json({ success: false, error: 'Official UID or Email is required' });
+      return res.status(400).json({ success: false, error: 'Official email is required' });
+    }
+
+    if (!isAllowedAdminEmail(loginIdentifier)) {
+      return res.status(403).json({
+        success: false,
+        error: 'ADMIN_ACCESS_RESTRICTED',
+        message: 'Access denied. Admin Portal access is restricted solely to the authorized owner email.',
+      });
     }
 
     const admin = await findAdminByEmail(loginIdentifier);
@@ -2911,7 +2923,7 @@ app.post('/api/admin/auth/login', async (req, res) => {
       return res.status(401).json({
         success: false,
         error: 'ADMIN_NOT_FOUND',
-        message: 'No authorized government administrator record found for this official UID or email.',
+        message: 'Authorized administrator record not found.',
       });
     }
 
@@ -2919,38 +2931,16 @@ app.post('/api/admin/auth/login', async (req, res) => {
       return res.status(403).json({
         success: false,
         error: 'ACCOUNT_DISABLED',
-        message: 'This government administrator account has been disabled. Contact Central Admin.',
+        message: 'This government administrator account has been disabled.',
       });
     }
 
-    // Tier Password Verification
-    const pwd = (password || '').trim();
-    const isCentral = admin.role === 'CENTRAL_ADMIN';
-    const isState = admin.role === 'STATE_ADMIN';
-    const isLocal = admin.role === 'LOCAL_ADMIN';
-
-    const validPasswords = ['GovAdmin@2026', 'DemoPassword@2026'];
-    if (isCentral) {
-      validPasswords.push('CentralGov@2026', 'Central@2026');
-    }
-    if (isState) {
-      validPasswords.push('StateGov@2026', 'State@2026');
-    }
-    if (isLocal) {
-      validPasswords.push('LocalGov@2026', 'Local@2026');
-    }
-
-    const isAuthorized =
-      authMethod === 'BIOMETRIC_PASSKEY' ||
-      authMethod === 'TWO_FACTOR_VERIFIED' ||
-      validPasswords.includes(pwd);
-
-    if (!isAuthorized) {
-      const expectedPwd = isCentral ? 'CentralGov@2026' : isState ? 'StateGov@2026' : 'LocalGov@2026';
+    const pwd = typeof password === 'string' ? password.trim() : '';
+    if (!pwd || pwd !== ADMIN_PORTAL_PASSWORD) {
       return res.status(401).json({
         success: false,
         error: 'INVALID_CREDENTIALS',
-        message: `Invalid official password for ${admin.tierTitle || admin.role}. Please use the designated tier password (${expectedPwd}) or GovAdmin@2026.`,
+        message: 'Invalid administrator password.',
       });
     }
 
@@ -2968,7 +2958,7 @@ app.post('/api/admin/auth/login', async (req, res) => {
       resourceType: 'ADMIN',
       resourceId: admin.id,
       geographicScope: { state: admin.state, district: admin.district, taluk: admin.taluk },
-      details: { method: authMethod || 'OFFICIAL_PASSWORD_OR_OTP', officialUid: admin.officialUid },
+      details: { method: authMethod || 'OFFICIAL_PASSWORD', officialUid: admin.officialUid },
       ipAddress: req.ip || '127.0.0.1',
     });
 
@@ -3001,32 +2991,50 @@ app.post('/api/admin/auth/login', async (req, res) => {
 });
 
 /**
- * 1b. Admin 2FA Dispatch & Verification
+ * 1b. Admin 2FA Dispatch & Verification (Restricted to ALLOWED_ADMIN_EMAIL + password)
  */
 const adminOtpStore = new Map<string, { code: string; expiresAt: number; email: string }>();
 
 app.post('/api/admin/auth/send-2fa', async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email) return res.status(400).json({ success: false, error: 'Email is required' });
+    const { email, password } = req.body;
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return res.status(400).json({ success: false, error: 'Email is required' });
 
-    const admin = await findAdminByEmail(email);
+    if (!isAllowedAdminEmail(cleanEmail)) {
+      return res.status(403).json({
+        success: false,
+        error: 'ADMIN_ACCESS_RESTRICTED',
+        message: 'Access denied. Admin Portal access is restricted solely to the authorized owner email.',
+      });
+    }
+
+    const pwd = typeof password === 'string' ? password.trim() : '';
+    if (!pwd || pwd !== ADMIN_PORTAL_PASSWORD) {
+      return res.status(401).json({
+        success: false,
+        error: 'INVALID_CREDENTIALS',
+        message: 'Invalid administrator password.',
+      });
+    }
+
+    const admin = await findAdminByEmail(cleanEmail);
     if (!admin) {
       return res.status(404).json({ success: false, error: 'Officer not found' });
     }
 
-    const code = '941208';
-    adminOtpStore.set(email.toLowerCase(), {
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    adminOtpStore.set(cleanEmail, {
       code,
       expiresAt: Date.now() + 5 * 60 * 1000,
-      email: email.toLowerCase(),
+      email: cleanEmail,
     });
 
-    const maskedPhone = admin.phone ? `+91 *****${admin.phone.slice(-4)}` : '+91 *****1234';
+    const maskedPhone = admin.phone ? `+91 *****${admin.phone.slice(-4)}` : 'registered device';
 
     res.json({
       success: true,
-      message: `2FA security verification code sent to officer device (${maskedPhone})`,
+      message: `2FA security verification code generated for ${maskedPhone}`,
       demoOtp: code,
       maskedPhone,
       expiresInSeconds: 300,
@@ -3039,19 +3047,30 @@ app.post('/api/admin/auth/send-2fa', async (req, res) => {
 app.post('/api/admin/auth/verify-2fa', async (req, res) => {
   try {
     const { email, code } = req.body;
-    if (!email || !code) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || !code) {
       return res.status(400).json({ success: false, error: 'Email and 2FA code are required' });
     }
 
-    const admin = await findAdminByEmail(email);
+    if (!isAllowedAdminEmail(cleanEmail)) {
+      return res.status(403).json({
+        success: false,
+        error: 'ADMIN_ACCESS_RESTRICTED',
+        message: 'Access denied. Admin Portal access is restricted solely to the authorized owner email.',
+      });
+    }
+
+    const admin = await findAdminByEmail(cleanEmail);
     if (!admin) return res.status(404).json({ success: false, error: 'Officer not found' });
 
-    const stored = adminOtpStore.get(email.toLowerCase());
-    const isValid = code === '941208' || (stored && stored.code === code) || code === '123456';
+    const stored = adminOtpStore.get(cleanEmail);
+    const isValid = Boolean(stored && stored.expiresAt > Date.now() && stored.code === String(code).trim());
 
     if (!isValid) {
       return res.status(401).json({ success: false, error: 'Invalid or expired 2FA verification code' });
     }
+
+    adminOtpStore.delete(cleanEmail);
 
     // Update last login
     admin.lastLoginAt = new Date().toISOString();
@@ -3082,22 +3101,33 @@ app.post('/api/admin/auth/verify-2fa', async (req, res) => {
 });
 
 /**
- * 1c. Officer Biometric / Iris e-KYC Sign In
+ * 1c. Officer Biometric / Iris e-KYC Sign In (Requires ALLOWED_ADMIN_EMAIL + password)
  */
 app.post('/api/admin/auth/biometric-login', async (req, res) => {
   try {
-    const { email, biometricType, modalityToken } = req.body;
-    const targetEmail = (email || 'dynamiccode@gmail.com').trim().toLowerCase();
-    
-    let admin = await findAdminByEmail(targetEmail);
-    if (!admin && targetEmail.includes('dynamiccode')) {
-      admin = await findAdminByEmail('dynamiccode@gmail.com');
+    const { email, password, biometricType, modalityToken } = req.body;
+    const targetEmail = (email || '').trim().toLowerCase();
+
+    if (!isAllowedAdminEmail(targetEmail)) {
+      return res.status(403).json({
+        success: false,
+        error: 'ADMIN_ACCESS_RESTRICTED',
+        message: 'Access denied. Admin Portal access is restricted solely to the authorized owner email.',
+      });
     }
-    if (!admin) {
-      admin = await findAdminByEmail('central.admin@janai.gov.in');
+
+    const pwd = typeof password === 'string' ? password.trim() : '';
+    if (!pwd || pwd !== ADMIN_PORTAL_PASSWORD) {
+      return res.status(401).json({
+        success: false,
+        error: 'INVALID_CREDENTIALS',
+        message: 'Password verification is required for administrator access.',
+      });
     }
+
+    const admin = await findAdminByEmail(targetEmail);
     if (!admin) {
-      return res.status(404).json({ success: false, error: 'Officer profile not found in government directory.' });
+      return res.status(404).json({ success: false, error: 'Authorized administrator profile not found.' });
     }
 
     const nowIso = new Date().toISOString();
@@ -3159,7 +3189,7 @@ app.get('/api/admin/auth/me', requireAdminAuth, (req: AuthenticatedAdminRequest,
 });
 
 /**
- * 3. Secure Bootstrap of Central Admin (System initialization)
+ * 3. Secure Bootstrap of Central Admin (Restricted to ALLOWED_ADMIN_EMAIL)
  */
 app.post('/api/admin/auth/bootstrap', async (req, res) => {
   try {
@@ -3174,15 +3204,23 @@ app.post('/api/admin/auth/bootstrap', async (req, res) => {
       });
     }
 
-    const targetEmail = email || 'central.admin@janai.gov.in';
+    const targetEmail = (email || ALLOWED_ADMIN_EMAIL).trim().toLowerCase();
+    if (!isAllowedAdminEmail(targetEmail)) {
+      return res.status(403).json({
+        success: false,
+        error: 'ADMIN_ACCESS_RESTRICTED',
+        message: 'Access denied. Admin Portal access is restricted solely to the authorized owner email.',
+      });
+    }
+
     let centralAdmin = await findAdminByEmail(targetEmail);
 
     if (!centralAdmin) {
       centralAdmin = {
-        id: `admin_central_${Date.now()}`,
-        email: targetEmail,
-        name: name || 'National Central Administrator',
-        phone: phone || '+91 98100 12345',
+        id: 'admin_owner_karthik_001',
+        email: ALLOWED_ADMIN_EMAIL,
+        name: name || 'Karthik Gondhali',
+        phone: phone || undefined,
         role: 'CENTRAL_ADMIN',
         scopeLevel: 'INDIA',
         permissions: [
@@ -3236,7 +3274,7 @@ app.post('/api/admin/auth/bootstrap', async (req, res) => {
 });
 
 /**
- * 4. Accept Official Administrator Invitation
+ * 4. Accept Official Administrator Invitation (Disabled for non-owner emails)
  */
 app.post('/api/admin/auth/accept-invite', async (req, res) => {
   try {
@@ -3248,6 +3286,14 @@ app.post('/api/admin/auth/accept-invite', async (req, res) => {
     const invitation = await findInvitationByToken(token);
     if (!invitation) {
       return res.status(404).json({ success: false, error: 'Invalid invitation token.' });
+    }
+
+    if (!isAllowedAdminEmail(invitation.email)) {
+      return res.status(403).json({
+        success: false,
+        error: 'ADMIN_ACCESS_RESTRICTED',
+        message: 'Access denied. Admin Portal access is restricted solely to the authorized owner email.',
+      });
     }
 
     if (invitation.status !== 'PENDING') {

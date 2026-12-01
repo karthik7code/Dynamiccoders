@@ -13,18 +13,23 @@ import type {
 } from '../types';
 
 // =======================================================
-// IN-MEMORY FALLBACK STORE (Resilient Dual-Mode Storage)
+// AUTHORIZED ADMIN ALLOWLIST & IN-MEMORY STORE
 // =======================================================
 
-// Pre-seeded Central Admin
+export const ALLOWED_ADMIN_EMAIL = 'karthikgondhali@gmail.com';
+
+export function isAllowedAdminEmail(email?: string | null): boolean {
+  return (email || '').trim().toLowerCase() === ALLOWED_ADMIN_EMAIL;
+}
+
+// Pre-seeded Authorized Central Admin
 const MEMORY_ADMINS: Map<string, AdminUser & { passwordHash?: string }> = new Map([
   [
-    'admin_super_dynamiccode_001',
+    'admin_owner_karthik_001',
     {
-      id: 'admin_super_dynamiccode_001',
-      email: 'dynamiccode@gmail.com',
-      name: 'Super Administrator',
-      phone: '+91 98765 43210',
+      id: 'admin_owner_karthik_001',
+      email: ALLOWED_ADMIN_EMAIL,
+      name: 'Karthik Gondhali',
       role: 'CENTRAL_ADMIN',
       scopeLevel: 'INDIA',
       permissions: [
@@ -47,93 +52,6 @@ const MEMORY_ADMINS: Map<string, AdminUser & { passwordHash?: string }> = new Ma
       status: 'ACTIVE',
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
-    },
-  ],
-  [
-    'admin_central_001',
-    {
-      id: 'admin_central_001',
-      email: 'central.admin@janai.gov.in',
-      name: 'Dr. Rajiv Sharma',
-      phone: '+91 98100 12345',
-      role: 'CENTRAL_ADMIN',
-      scopeLevel: 'INDIA',
-      permissions: [
-        'READ_SCHEME',
-        'CREATE_SCHEME',
-        'UPDATE_SCHEME',
-        'DELETE_SCHEME',
-        'PUBLISH_SCHEME',
-        'APPROVE_SCHEME',
-        'REJECT_SCHEME',
-        'ARCHIVE_SCHEME',
-        'MANAGE_STATE_ADMINS',
-        'MANAGE_LOCAL_ADMINS',
-        'VIEW_ANALYTICS',
-        'MANAGE_HELP_CENTRES',
-        'VIEW_APPLICATIONS',
-        'MANAGE_APPLICATIONS',
-        'VIEW_AUDIT_LOGS',
-      ],
-      status: 'ACTIVE',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    },
-  ],
-  [
-    'admin_state_ka_001',
-    {
-      id: 'admin_state_ka_001',
-      email: 'karnataka.admin@janai.gov.in',
-      name: 'Smt. Priya Rao',
-      phone: '+91 98450 54321',
-      role: 'STATE_ADMIN',
-      scopeLevel: 'STATE',
-      state: 'Karnataka',
-      permissions: [
-        'READ_SCHEME',
-        'CREATE_SCHEME',
-        'UPDATE_SCHEME',
-        'PUBLISH_SCHEME',
-        'APPROVE_SCHEME',
-        'REJECT_SCHEME',
-        'MANAGE_LOCAL_ADMINS',
-        'VIEW_ANALYTICS',
-        'VIEW_APPLICATIONS',
-        'MANAGE_APPLICATIONS',
-        'VIEW_AUDIT_LOGS',
-      ],
-      status: 'ACTIVE',
-      invitedBy: 'admin_central_001',
-      invitedByRole: 'CENTRAL_ADMIN',
-      createdAt: '2026-01-15T00:00:00.000Z',
-      updatedAt: '2026-01-15T00:00:00.000Z',
-    },
-  ],
-  [
-    'admin_local_mys_001',
-    {
-      id: 'admin_local_mys_001',
-      email: 'mysuru.local@janai.gov.in',
-      name: 'Shri. Ramesh Hegde',
-      phone: '+91 99001 98765',
-      role: 'LOCAL_ADMIN',
-      scopeLevel: 'DISTRICT',
-      state: 'Karnataka',
-      district: 'Mysuru',
-      taluk: 'Nanjangud',
-      permissions: [
-        'READ_SCHEME',
-        'MANAGE_HELP_CENTRES',
-        'VIEW_APPLICATIONS',
-        'MANAGE_APPLICATIONS',
-        'VIEW_AUDIT_LOGS',
-      ],
-      status: 'ACTIVE',
-      invitedBy: 'admin_state_ka_001',
-      invitedByRole: 'STATE_ADMIN',
-      createdAt: '2026-02-01T00:00:00.000Z',
-      updatedAt: '2026-02-01T00:00:00.000Z',
     },
   ],
 ]);
@@ -142,29 +60,16 @@ const MEMORY_INVITATIONS: Map<string, AdminInvitation> = new Map();
 const MEMORY_AUDIT_LOGS: AdminAuditLog[] = [
   {
     id: 'log_boot_001',
-    adminId: 'admin_central_001',
-    adminEmail: 'central.admin@janai.gov.in',
-    adminName: 'Dr. Rajiv Sharma',
+    adminId: 'admin_owner_karthik_001',
+    adminEmail: ALLOWED_ADMIN_EMAIL,
+    adminName: 'Karthik Gondhali',
     adminRole: 'CENTRAL_ADMIN',
     action: 'BOOTSTRAP_SYSTEM',
     resourceType: 'SYSTEM',
     resourceId: 'SYS_INITIALIZE',
     geographicScope: {},
-    details: { message: 'Central Admin root authority provisioned.' },
+    details: { message: 'Authorized Central Admin root authority provisioned.' },
     timestamp: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'log_boot_002',
-    adminId: 'admin_central_001',
-    adminEmail: 'central.admin@janai.gov.in',
-    adminName: 'Dr. Rajiv Sharma',
-    adminRole: 'CENTRAL_ADMIN',
-    action: 'CREATE_STATE_ADMIN',
-    resourceType: 'ADMIN',
-    resourceId: 'admin_state_ka_001',
-    geographicScope: { state: 'Karnataka' },
-    details: { state: 'Karnataka', officer: 'Smt. Priya Rao' },
-    timestamp: '2026-01-15T00:00:00.000Z',
   },
 ];
 const MEMORY_DYNAMIC_SCHEMES: Map<string, DynamicScheme> = new Map();
@@ -174,32 +79,11 @@ const MEMORY_DYNAMIC_SCHEMES: Map<string, DynamicScheme> = new Map();
 // =======================================================
 
 export function enrichAdminUser(user: AdminUser): AdminUser {
-  if (user.email === 'central.admin@janai.gov.in' || user.id === 'admin_central_001') {
-    return {
-      ...user,
-      officialUid: 'CENTRAL-GOV-001',
-      tierTitle: 'Tier 1: Central Government (National Authority)',
-    };
-  }
-  if (user.email === 'karnataka.admin@janai.gov.in' || user.id === 'admin_state_ka_001') {
-    return {
-      ...user,
-      officialUid: 'STATE-KA-001',
-      tierTitle: 'Tier 2: State Government (State Authority - Karnataka)',
-    };
-  }
-  if (user.email === 'mysuru.local@janai.gov.in' || user.id === 'admin_local_mys_001') {
-    return {
-      ...user,
-      officialUid: 'LOCAL-MYS-001',
-      tierTitle: 'Tier 3: Local Government (District Authority - Mysuru)',
-    };
-  }
-  if (user.email === 'dynamiccode@gmail.com' || user.id === 'admin_super_dynamiccode_001') {
+  if (isAllowedAdminEmail(user.email) || user.id === 'admin_owner_karthik_001') {
     return {
       ...user,
       officialUid: 'CENTRAL-GOV-ROOT',
-      tierTitle: 'Tier 1: Central Super Admin (Root National)',
+      tierTitle: 'Tier 1: Central Super Admin (Authorized Owner)',
     };
   }
   // Generic fallback based on role
@@ -225,34 +109,21 @@ export function enrichAdminUser(user: AdminUser): AdminUser {
 }
 
 export async function findAdminByEmail(emailOrUid: string): Promise<AdminUser | null> {
-  const raw = emailOrUid.trim();
-  const normalized = raw.toLowerCase();
-
-  // Tier UID and email aliases
-  let lookupEmail = normalized;
-  if (normalized === 'central-gov-001' || normalized === 'admin_central_001' || normalized === 'central') {
-    lookupEmail = 'central.admin@janai.gov.in';
-  } else if (normalized === 'state-ka-001' || normalized === 'admin_state_ka_001' || normalized === 'state') {
-    lookupEmail = 'karnataka.admin@janai.gov.in';
-  } else if (normalized === 'local-mys-001' || normalized === 'admin_local_mys_001' || normalized === 'local') {
-    lookupEmail = 'mysuru.local@janai.gov.in';
-  } else if (normalized === 'central-gov-root' || normalized === 'admin_super_dynamiccode_001' || normalized === 'super') {
-    lookupEmail = 'dynamiccode@gmail.com';
+  const normalized = emailOrUid.trim().toLowerCase();
+  if (!isAllowedAdminEmail(normalized)) {
+    return null;
   }
 
   if (isPostgresConnected && db) {
     try {
       const records = await db.select().from(admins)
-        .where(
-          or(
-            eq(admins.email, lookupEmail),
-            eq(admins.adminUid, raw),
-            eq(admins.adminUid, normalized),
-            eq(admins.email, normalized)
-          )
-        ).limit(1);
+        .where(eq(admins.email, ALLOWED_ADMIN_EMAIL))
+        .limit(1);
       if (records.length > 0) {
         const row = records[0];
+        if (!isAllowedAdminEmail(row.email)) {
+          return null;
+        }
         const user: AdminUser = {
           id: row.adminUid,
           email: row.email,
@@ -277,17 +148,12 @@ export async function findAdminByEmail(emailOrUid: string): Promise<AdminUser | 
         return enriched;
       }
     } catch (e) {
-      console.warn('[AdminDB] Error finding admin by email/uid in Postgres:', e);
+      console.warn('[AdminDB] Error finding admin by email in Postgres:', e);
     }
   }
 
   for (const admin of MEMORY_ADMINS.values()) {
-    if (
-      admin.email.toLowerCase() === lookupEmail ||
-      admin.email.toLowerCase() === normalized ||
-      admin.id.toLowerCase() === normalized ||
-      admin.officialUid?.toLowerCase() === normalized
-    ) {
+    if (isAllowedAdminEmail(admin.email)) {
       return enrichAdminUser({ ...admin });
     }
   }
@@ -301,6 +167,9 @@ export async function findAdminById(id: string): Promise<AdminUser | null> {
       const records = await db.select().from(admins).where(eq(admins.adminUid, id)).limit(1);
       if (records.length > 0) {
         const row = records[0];
+        if (!isAllowedAdminEmail(row.email)) {
+          return null;
+        }
         const user: AdminUser = {
           id: row.adminUid,
           email: row.email,
@@ -330,7 +199,10 @@ export async function findAdminById(id: string): Promise<AdminUser | null> {
   }
 
   const inMem = MEMORY_ADMINS.get(id);
-  return inMem ? enrichAdminUser({ ...inMem }) : null;
+  if (!inMem || !isAllowedAdminEmail(inMem.email)) {
+    return null;
+  }
+  return enrichAdminUser({ ...inMem });
 }
 
 export async function saveAdmin(admin: AdminUser, passwordHash?: string): Promise<AdminUser> {

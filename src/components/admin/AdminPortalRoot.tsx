@@ -25,6 +25,8 @@ export const AdminPortalRoot: React.FC<AdminPortalRootProps> = ({ onSwitchToCiti
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
   const [isBiometricModalOpen, setIsBiometricModalOpen] = useState<boolean>(false);
 
+  const AUTHORIZED_ADMIN_EMAIL = 'karthikgondhali@gmail.com';
+
   // Check Local Session on mount
   useEffect(() => {
     const savedToken = localStorage.getItem('janai_admin_token');
@@ -32,11 +34,16 @@ export const AdminPortalRoot: React.FC<AdminPortalRootProps> = ({ onSwitchToCiti
 
     if (savedToken && savedAdmin) {
       try {
-        setToken(savedToken);
         const parsed = JSON.parse(savedAdmin);
-        setCurrentAdmin(parsed);
-        verifyAndRefreshAdminSession(savedToken);
-        fetchDashboardStats(savedToken);
+        if (parsed?.email?.trim().toLowerCase() !== AUTHORIZED_ADMIN_EMAIL) {
+          localStorage.removeItem('janai_admin_token');
+          localStorage.removeItem('janai_admin_profile');
+        } else {
+          setToken(savedToken);
+          setCurrentAdmin(parsed);
+          verifyAndRefreshAdminSession(savedToken);
+          fetchDashboardStats(savedToken);
+        }
       } catch (e) {
         localStorage.removeItem('janai_admin_token');
         localStorage.removeItem('janai_admin_profile');
@@ -52,10 +59,14 @@ export const AdminPortalRoot: React.FC<AdminPortalRootProps> = ({ onSwitchToCiti
       });
       if (res.ok) {
         const data = await res.json();
-        if (data.success && data.admin) {
+        if (data.success && data.admin && data.admin.email?.toLowerCase() === AUTHORIZED_ADMIN_EMAIL) {
           setCurrentAdmin(data.admin);
           localStorage.setItem('janai_admin_profile', JSON.stringify(data.admin));
+          return;
         }
+      }
+      if (res.status === 401 || res.status === 403) {
+        handleLogout();
       }
     } catch (e) {
       console.warn('Session verification fallback to stored profile');
@@ -107,23 +118,6 @@ export const AdminPortalRoot: React.FC<AdminPortalRootProps> = ({ onSwitchToCiti
     localStorage.removeItem('janai_admin_profile');
   };
 
-  // Quick switch between personas for testing
-  const handleQuickPersonaSwitch = async (targetEmail: string) => {
-    try {
-      const res = await fetch('/api/admin/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: targetEmail, password: 'DemoPassword@2026' }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        handleLoginSuccess(data.token, data.admin);
-      }
-    } catch (e) {
-      console.error('Persona switch error:', e);
-    }
-  };
-
   if (isCheckingAuth) {
     return (
       <div className="min-h-screen bg-[#f7f9fb] flex items-center justify-center text-[#44474e] text-xs">
@@ -142,7 +136,7 @@ export const AdminPortalRoot: React.FC<AdminPortalRootProps> = ({ onSwitchToCiti
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f9fb] text-[#191c1e] flex flex-col font-sans">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f7f9fb] text-[#191c1e] flex flex-col font-sans">
       {/* Top Header */}
       <AdminHeader
         currentAdmin={currentAdmin}
@@ -160,7 +154,6 @@ export const AdminPortalRoot: React.FC<AdminPortalRootProps> = ({ onSwitchToCiti
         setActiveTab={setActiveTab}
         stats={stats}
         onRefresh={() => fetchDashboardStats(token)}
-        onSwitchPersona={handleQuickPersonaSwitch}
       />
 
       {/* MAIN ADMIN WORKSPACE CONTENT */}

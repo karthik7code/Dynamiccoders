@@ -83,7 +83,7 @@ export const WebSocketLiveTicker: React.FC<WebSocketLiveTickerProps> = ({
       </div>
 
       {/* Middle: Live Streamed Alert Ticker */}
-      <div className="flex-1 min-w-[280px] max-w-3xl overflow-hidden">
+      <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[280px] max-w-3xl overflow-hidden">
         <div className="flex items-center gap-2 animate-in fade-in">
           <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold shrink-0 flex items-center gap-1 shadow-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-slate-950 animate-pulse" />
