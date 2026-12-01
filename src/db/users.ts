@@ -1,5 +1,5 @@
-import { db } from './index.ts';
-import { users, citizens, applications, eligibilityAnalyses } from './schema.ts';
+import { db } from './index';
+import { users, citizens, applications, eligibilityAnalyses } from './schema';
 import { eq } from 'drizzle-orm';
 
 export async function getOrCreateUser(uid: string, email: string, fullName?: string) {

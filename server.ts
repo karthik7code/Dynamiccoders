@@ -1,13 +1,14 @@
+import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
-import { SCHEMES_DATABASE } from './src/data/schemes.ts';
-import { evaluateAllSchemes } from './src/utils/ruleEngine.ts';
-import { UserProfile } from './src/types.ts';
-import { requireAuth, AuthRequest } from './src/middleware/auth.ts';
-import { getOrCreateUser, getUserApplications, saveApplicationDbRecord, getUserCitizens, saveCitizenDbRecord } from './src/db/users.ts';
+import { SCHEMES_DATABASE } from './src/data/schemes';
+import { evaluateAllSchemes } from './src/utils/ruleEngine';
+import { UserProfile } from './src/types';
+import { requireAuth, AuthRequest } from './src/middleware/auth';
+import { getOrCreateUser, getUserApplications, saveApplicationDbRecord, getUserCitizens, saveCitizenDbRecord } from './src/db/users';
 import {
   requireAdminAuth,
   requireAdminRole,
@@ -15,7 +16,7 @@ import {
   enforceStateScope,
   signAdminToken,
   AuthenticatedAdminRequest,
-} from './src/middleware/adminAuth.ts';
+} from './src/middleware/adminAuth';
 import {
   findAdminByEmail,
   findAdminById,
@@ -31,15 +32,15 @@ import {
   findDynamicSchemeById,
   listDynamicSchemesForAdmin,
   listPublishedSchemes,
-} from './src/db/admins.ts';
-import { processGovernmentDocument } from './src/services/schemeIngestionService.ts';
-import type { AdminUser, AdminInvitation, DynamicScheme, AdminRole, AdminPermission, SchemeStatus, Scheme, SchemeOrigin } from './src/types.ts';
+} from './src/db/admins';
+import { processGovernmentDocument } from './src/services/schemeIngestionService';
+import type { AdminUser, AdminInvitation, DynamicScheme, AdminRole, AdminPermission, SchemeStatus, Scheme, SchemeOrigin } from './src/types';
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
 
-const httpServer = http.createServer(app);
-const wss = new WebSocketServer({ server: httpServer, path: '/api/ws' });
+let httpServer: http.Server | null = null;
+let wss: WebSocketServer | null = null;
 
 const getFormattedIstTime = () => {
   return new Date().toLocaleTimeString('en-IN', {
@@ -50,66 +51,99 @@ const getFormattedIstTime = () => {
   }) + ' IST';
 };
 
-wss.on('connection', (ws) => {
-  console.log('[WebSocket] Citizen client connected to JanAI real-time stream');
-  
-  const getCurrentTimeFormatted = () => {
-    return getFormattedIstTime();
+const DEFAULT_BROADCAST_ALERTS = [
+  "📢 PM Surya Ghar Muft Bijli: 300 units free electricity subsidy portal claims extended!",
+  "📢 PM Kisan Samman Nidhi: 17th Installment ₹2,000 credited via Aadhaar DBT to 9.3 Crore Farmers.",
+  "📢 Ayushman Bharat PMJAY: ₹5 Lakh Free Health Card generation camp active at District Collectorate.",
+  "📢 MYSY Gujarat & UP Saksham: Post-Matric Scholarship portal renewal open for 2026-27.",
+  "📢 PM Vishwakarma Yojana: ₹15,000 Toolkit Incentive & Skill Training batch registrations started.",
+  "📢 Ladli Behna Yojana (MP): Monthly ₹1,250 DBT allowance credited to verified bank accounts.",
+  "📢 Atal Pension Yojana: Guaranteed monthly pension enrolment drive launched for unorganized workers."
+];
+
+interface GovtBroadcastPayload {
+  type: 'GOVT_ALERT';
+  title: string;
+  message: string;
+  timestamp: string;
+}
+
+const recentPublishedAlerts: GovtBroadcastPayload[] = [];
+
+function broadcastGovtAlert(alert: Omit<GovtBroadcastPayload, 'type' | 'timestamp'> & { timestamp?: string }) {
+  const payload: GovtBroadcastPayload = {
+    type: 'GOVT_ALERT',
+    title: alert.title,
+    message: alert.message,
+    timestamp: alert.timestamp || getFormattedIstTime(),
   };
 
-  ws.send(JSON.stringify({
-    type: 'GOVT_ALERT',
-    title: '🟢 Live WebSocket Stream Connected',
-    message: 'Connected to JanAI Real-time Government Welfare Broadcast Network.',
-    timestamp: getCurrentTimeFormatted()
-  }));
+  recentPublishedAlerts.unshift(payload);
+  if (recentPublishedAlerts.length > 20) {
+    recentPublishedAlerts.length = 20;
+  }
 
-  const broadcastAlerts = [
-    "📢 PM Surya Ghar Muft Bijli: 300 units free electricity subsidy portal claims extended!",
-    "📢 PM Kisan Samman Nidhi: 17th Installment ₹2,000 credited via Aadhaar DBT to 9.3 Crore Farmers.",
-    "📢 Ayushman Bharat PMJAY: ₹5 Lakh Free Health Card generation camp active at District Collectorate.",
-    "📢 MYSY Gujarat & UP Saksham: Post-Matric Scholarship portal renewal open for 2026-27.",
-    "📢 PM Vishwakarma Yojana: ₹15,000 Toolkit Incentive & Skill Training batch registrations started.",
-    "📢 Ladli Behna Yojana (MP): Monthly ₹1,250 DBT allowance credited to verified bank accounts.",
-    "📢 Atal Pension Yojana: Guaranteed monthly pension enrolment drive launched for unorganized workers."
-  ];
+  if (wss) {
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(JSON.stringify(payload));
+      }
+    });
+  }
+}
 
-  let alertIndex = 0;
-  const interval = setInterval(() => {
-    if (ws.readyState === WebSocket.OPEN) {
-      const msg = broadcastAlerts[alertIndex % broadcastAlerts.length];
-      alertIndex++;
-      ws.send(JSON.stringify({
-        type: 'GOVT_ALERT',
-        title: '🇮🇳 Live Government Welfare Alert',
-        message: msg,
-        timestamp: getCurrentTimeFormatted()
-      }));
-    }
-  }, 10000);
+function attachWebSocketServer(server: http.Server) {
+  const wsServer = new WebSocketServer({ server, path: '/api/ws' });
 
-  ws.on('message', (message) => {
-    try {
-      const data = JSON.parse(message.toString());
-      if (data.type === 'PING') {
-        ws.send(JSON.stringify({ type: 'PONG', timestamp: new Date().toISOString() }));
-      } else if (data.type === 'SUBSCRIBE_ALERTS') {
+  wsServer.on('connection', (ws) => {
+    console.log('[WebSocket] Citizen client connected to JanAI real-time stream');
+
+    ws.send(JSON.stringify({
+      type: 'GOVT_ALERT',
+      title: '🟢 Live WebSocket Stream Connected',
+      message: 'Connected to JanAI Real-time Government Welfare Broadcast Network.',
+      timestamp: getFormattedIstTime()
+    }));
+
+    let alertIndex = 0;
+    const interval = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) {
+        const msg = DEFAULT_BROADCAST_ALERTS[alertIndex % DEFAULT_BROADCAST_ALERTS.length];
+        alertIndex++;
         ws.send(JSON.stringify({
           type: 'GOVT_ALERT',
-          title: '📌 Region Filter Updated',
-          message: `Real-time alerts customized for region: ${data.state || 'All India'}`,
-          timestamp: getCurrentTimeFormatted()
+          title: '🇮🇳 Live Government Welfare Alert',
+          message: msg,
+          timestamp: getFormattedIstTime()
         }));
       }
-    } catch (e) {
-      console.error('WebSocket parse error:', e);
-    }
+    }, 10000);
+
+    ws.on('message', (message) => {
+      try {
+        const data = JSON.parse(message.toString());
+        if (data.type === 'PING') {
+          ws.send(JSON.stringify({ type: 'PONG', timestamp: new Date().toISOString() }));
+        } else if (data.type === 'SUBSCRIBE_ALERTS') {
+          ws.send(JSON.stringify({
+            type: 'GOVT_ALERT',
+            title: '📌 Region Filter Updated',
+            message: `Real-time alerts customized for region: ${data.state || 'All India'}`,
+            timestamp: getFormattedIstTime()
+          }));
+        }
+      } catch (e) {
+        console.error('WebSocket parse error:', e);
+      }
+    });
+
+    ws.on('close', () => {
+      clearInterval(interval);
+    });
   });
 
-  ws.on('close', () => {
-    clearInterval(interval);
-  });
-});
+  return wsServer;
+}
 
 // Handle JSON syntax errors gracefully
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -215,7 +249,35 @@ app.get('/api/health', (req, res) => {
     status: 'ok', 
     service: 'JanAI Government Welfare API',
     version: '2.4.0',
+    runtime: process.env.VERCEL ? 'vercel-serverless' : 'node-server',
     timestamp: new Date().toISOString() 
+  });
+});
+
+// Live Government Welfare Broadcast Alerts (HTTP fallback for serverless deployments without WebSockets)
+app.get('/api/alerts', (req, res) => {
+  const stateFilter = typeof req.query.state === 'string' && req.query.state.trim() ? req.query.state.trim() : 'All India';
+  const indexParam = Number(req.query.index);
+  const idx = Number.isFinite(indexParam) && indexParam >= 0
+    ? Math.floor(indexParam) % DEFAULT_BROADCAST_ALERTS.length
+    : Math.floor(Date.now() / 15000) % DEFAULT_BROADCAST_ALERTS.length;
+
+  const fallbackAlert: GovtBroadcastPayload = {
+    type: 'GOVT_ALERT',
+    title: '🇮🇳 Live Government Welfare Alert',
+    message: DEFAULT_BROADCAST_ALERTS[idx],
+    timestamp: getFormattedIstTime(),
+  };
+
+  const alerts = recentPublishedAlerts.length > 0
+    ? [recentPublishedAlerts[0], fallbackAlert]
+    : [fallbackAlert];
+
+  res.json({
+    success: true,
+    state: stateFilter,
+    alerts,
+    timestamp: getFormattedIstTime(),
   });
 });
 
@@ -3608,17 +3670,9 @@ app.post(
 
       // Broadcast alert over WebSocket if published live
       if (saved.status === 'PUBLISHED') {
-        wss.clients.forEach((client) => {
-          if (client.readyState === WebSocket.OPEN) {
-            client.send(
-              JSON.stringify({
-                type: 'GOVT_ALERT',
-                title: `✨ New Scheme Published: ${saved.title}`,
-                message: `${saved.ministry}: ${saved.benefitValue} for eligible citizens.`,
-                timestamp: getFormattedIstTime(),
-              })
-            );
-          }
+        broadcastGovtAlert({
+          title: `✨ New Scheme Published: ${saved.title}`,
+          message: `${saved.ministry}: ${saved.benefitValue} for eligible citizens.`,
         });
       }
 
@@ -3801,17 +3855,9 @@ app.post(
       const saved = await saveDynamicScheme(existing);
 
       // Broadcast alert over WebSocket to active citizens
-      wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-          client.send(
-            JSON.stringify({
-              type: 'GOVT_ALERT',
-              title: `✨ New Scheme Published: ${saved.title}`,
-              message: `${saved.ministry}: ${saved.benefitValue} for eligible citizens.`,
-              timestamp: getFormattedIstTime(),
-            })
-          );
-        }
+      broadcastGovtAlert({
+        title: `✨ New Scheme Published: ${saved.title}`,
+        message: `${saved.ministry}: ${saved.benefitValue} for eligible citizens.`,
       });
 
       await recordAuditLog({
@@ -4230,8 +4276,11 @@ app.get('/api/admin/invitations', requireAdminAuth, async (req: AuthenticatedAdm
 });
 
 
-// Serve Vite in dev or static files in production
+// Serve Vite in dev or static files in production (standalone Node server only; skipped on Vercel serverless)
 async function setupViteOrStatic() {
+  httpServer = http.createServer(app);
+  wss = attachWebSocketServer(httpServer);
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -4252,4 +4301,9 @@ async function setupViteOrStatic() {
   });
 }
 
-setupViteOrStatic();
+if (!process.env.VERCEL && process.env.DISABLE_SERVER_LISTEN !== 'true') {
+  setupViteOrStatic();
+}
+
+export { app };
+export default app;
