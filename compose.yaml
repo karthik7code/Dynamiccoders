@@ -1,0 +1,31 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    expose:
+      - "3000"
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    x-yoho:
+      proxy:
+        # Replace with your domain (and keep tls: true), or leave hosts empty and enable
+        # tunnel: {} in yoho.yml proxy.tunnel for a Cloudflare Quick Tunnel.
+        hosts:
+          - udyamsetu.example.com
+        port: 3000
+        health_path: /api/health
+        tls: true
+      secrets_as_env: true
+      secrets:
+        - GEMINI_API_KEY
+        - ADMIN_PORTAL_PASSWORD
+        - ADMIN_JWT_SECRET

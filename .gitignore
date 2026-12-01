@@ -6,4 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
-.vercel
+.yoho/secrets
+.yoho/secrets.*
+!.yoho/secrets.example

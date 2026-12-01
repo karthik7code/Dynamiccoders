@@ -251,35 +251,7 @@ app.get('/api/health', (req, res) => {
     status: 'ok', 
     service: 'JanAI Government Welfare API',
     version: '2.4.0',
-    runtime: process.env.VERCEL ? 'vercel-serverless' : 'node-server',
     timestamp: new Date().toISOString() 
-  });
-});
-
-// Live Government Welfare Broadcast Alerts (HTTP fallback for serverless deployments without WebSockets)
-app.get('/api/alerts', (req, res) => {
-  const stateFilter = typeof req.query.state === 'string' && req.query.state.trim() ? req.query.state.trim() : 'All India';
-  const indexParam = Number(req.query.index);
-  const idx = Number.isFinite(indexParam) && indexParam >= 0
-    ? Math.floor(indexParam) % DEFAULT_BROADCAST_ALERTS.length
-    : Math.floor(Date.now() / 15000) % DEFAULT_BROADCAST_ALERTS.length;
-
-  const fallbackAlert: GovtBroadcastPayload = {
-    type: 'GOVT_ALERT',
-    title: '🇮🇳 Live Government Welfare Alert',
-    message: DEFAULT_BROADCAST_ALERTS[idx],
-    timestamp: getFormattedIstTime(),
-  };
-
-  const alerts = recentPublishedAlerts.length > 0
-    ? [recentPublishedAlerts[0], fallbackAlert]
-    : [fallbackAlert];
-
-  res.json({
-    success: true,
-    state: stateFilter,
-    alerts,
-    timestamp: getFormattedIstTime(),
   });
 });
 
@@ -4322,7 +4294,7 @@ app.get('/api/admin/invitations', requireAdminAuth, async (req: AuthenticatedAdm
 });
 
 
-// Serve Vite in dev or static files in production (standalone Node server only; skipped on Vercel serverless)
+// Serve Vite in dev or static files in production
 async function setupViteOrStatic() {
   httpServer = http.createServer(app);
   wss = attachWebSocketServer(httpServer);
@@ -4347,9 +4319,4 @@ async function setupViteOrStatic() {
   });
 }
 
-if (!process.env.VERCEL && process.env.DISABLE_SERVER_LISTEN !== 'true') {
-  setupViteOrStatic();
-}
-
-export { app };
-export default app;
+setupViteOrStatic();
