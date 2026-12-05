@@ -36,6 +36,7 @@ export const AdminUserManagement: React.FC<AdminUserManagementProps> = ({
 
   // Invite Form
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const [inviteName, setInviteName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<AdminRole>(
     currentAdmin.role === 'CENTRAL_ADMIN' ? 'STATE_ADMIN' : 'LOCAL_ADMIN'
@@ -51,6 +52,15 @@ export const AdminUserManagement: React.FC<AdminUserManagementProps> = ({
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [createdInvite, setCreatedInvite] = useState<AdminInvitation | null>(null);
 
+  const parseJsonSafe = async (res: Response) => {
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error(res.ok ? 'Invalid server response format.' : `Request failed (${res.status}).`);
+    }
+  };
+
   const fetchUsersAndInvites = async () => {
     setIsLoading(true);
     try {
@@ -63,8 +73,8 @@ export const AdminUserManagement: React.FC<AdminUserManagementProps> = ({
         fetch('/api/admin/invitations', { headers }),
       ]);
 
-      const usersData = await usersRes.json();
-      const invitesData = await invitesRes.json();
+      const usersData = await parseJsonSafe(usersRes);
+      const invitesData = await parseJsonSafe(invitesRes);
 
       if (usersData.success) setAdmins(usersData.admins || []);
       if (invitesData.success) setInvitations(invitesData.invitations || []);
@@ -93,21 +103,24 @@ export const AdminUserManagement: React.FC<AdminUserManagementProps> = ({
           Authorization: `Bearer ${localStorage.getItem('janai_admin_token') || ''}`,
         },
         body: JSON.stringify({
-          email: inviteEmail,
+          name: inviteName.trim() || undefined,
+          email: inviteEmail.trim(),
           role: inviteRole,
-          state: inviteRole === 'CENTRAL_ADMIN' ? undefined : inviteState,
-          district: inviteRole === 'LOCAL_ADMIN' ? inviteDistrict : undefined,
-          taluk: inviteRole === 'LOCAL_ADMIN' && inviteTaluk ? inviteTaluk : undefined,
+          state: inviteRole === 'CENTRAL_ADMIN' ? undefined : inviteState.trim(),
+          district: inviteRole === 'LOCAL_ADMIN' ? inviteDistrict.trim() : undefined,
+          taluk: inviteRole === 'LOCAL_ADMIN' && inviteTaluk.trim() ? inviteTaluk.trim() : undefined,
         }),
       });
 
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
       if (!res.ok || !data.success) {
         throw new Error(data.message || data.error || 'Failed to issue invitation');
       }
 
       setCreatedInvite(data.invitation);
-      setMessage({ type: 'success', text: `Official invitation token generated for ${inviteEmail}` });
+      setMessage({ type: 'success', text: `Official invitation token generated for ${inviteEmail.trim()}` });
+      setInviteName('');
+      setInviteEmail('');
       fetchUsersAndInvites();
       onRefreshDashboard();
     } catch (err: any) {
@@ -128,7 +141,7 @@ export const AdminUserManagement: React.FC<AdminUserManagementProps> = ({
         },
         body: JSON.stringify({ status: newStatus }),
       });
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
       if (!res.ok || !data.success) throw new Error(data.message || data.error);
 
       setMessage({ type: 'success', text: `Officer status changed to ${newStatus}` });
@@ -269,10 +282,20 @@ export const AdminUserManagement: React.FC<AdminUserManagementProps> = ({
                         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                           adm.status === 'ACTIVE'
                             ? 'bg-emerald-100 text-emerald-800'
+                            : adm.status === 'INVITED'
+                            ? 'bg-amber-100 text-amber-800'
                             : 'bg-red-100 text-red-800'
                         }`}
                       >
-                        <span className={`w-1.5 h-1.5 rounded-full ${adm.status === 'ACTIVE' ? 'bg-emerald-600' : 'bg-red-600'}`} />
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            adm.status === 'ACTIVE'
+                              ? 'bg-emerald-600'
+                              : adm.status === 'INVITED'
+                              ? 'bg-amber-600'
+                              : 'bg-red-600'
+                          }`}
+                        />
                         {adm.status}
                       </span>
                     </td>
@@ -407,6 +430,17 @@ export const AdminUserManagement: React.FC<AdminUserManagementProps> = ({
             ) : (
               <form onSubmit={handleCreateInvite} className="space-y-4">
                 <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">Officer Name (Optional)</label>
+                  <input
+                    type="text"
+                    value={inviteName}
+                    onChange={(e) => setInviteName(e.target.value)}
+                    placeholder="e.g. Smt. Lakshmi Devi"
+                    className="w-full bg-surface-container-low border border-outline-variant/40 rounded-xl px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">Official NIC / Gov Email</label>
                   <input
                     type="email"
@@ -435,6 +469,7 @@ export const AdminUserManagement: React.FC<AdminUserManagementProps> = ({
                     <label className="block text-xs font-semibold text-on-surface-variant mb-1">State Jurisdiction</label>
                     <input
                       type="text"
+                      required
                       value={inviteState}
                       disabled={currentAdmin.role === 'STATE_ADMIN'}
                       onChange={(e) => setInviteState(e.target.value)}
@@ -450,6 +485,7 @@ export const AdminUserManagement: React.FC<AdminUserManagementProps> = ({
                       <label className="block text-xs font-semibold text-on-surface-variant mb-1">District</label>
                       <input
                         type="text"
+                        required
                         value={inviteDistrict}
                         onChange={(e) => setInviteDistrict(e.target.value)}
                         placeholder="e.g. Mysuru"

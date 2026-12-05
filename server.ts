@@ -22,6 +22,8 @@ import {
   isAllowedAdminEmail,
   findAdminByEmail,
   findAdminById,
+  findAnyAdminByEmail,
+  findAnyAdminById,
   saveAdmin,
   listAdmins,
   createAdminInvitation,
@@ -3985,6 +3987,197 @@ app.get('/api/admin/users', requireAdminAuth, async (req: AuthenticatedAdminRequ
   }
 });
 
+const STATE_ADMIN_DEFAULT_PERMISSIONS: AdminPermission[] = [
+  'READ_SCHEME',
+  'CREATE_SCHEME',
+  'UPDATE_SCHEME',
+  'PUBLISH_SCHEME',
+  'APPROVE_SCHEME',
+  'REJECT_SCHEME',
+  'MANAGE_LOCAL_ADMINS',
+  'VIEW_ANALYTICS',
+  'VIEW_APPLICATIONS',
+  'MANAGE_APPLICATIONS',
+  'VIEW_AUDIT_LOGS',
+];
+
+const LOCAL_ADMIN_DEFAULT_PERMISSIONS: AdminPermission[] = [
+  'READ_SCHEME',
+  'MANAGE_HELP_CENTRES',
+  'VIEW_APPLICATIONS',
+  'MANAGE_APPLICATIONS',
+  'VIEW_AUDIT_LOGS',
+];
+
+function deriveOfficerNameFromEmail(email: string): string {
+  const localPart = email.split('@')[0] || 'Officer';
+  const cleaned = localPart.replace(/[._-]+/g, ' ').trim();
+  return cleaned
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ') || 'Nodal Officer';
+}
+
+async function issueOfficerInvitation(params: {
+  caller: AdminUser;
+  role: AdminRole;
+  email?: string;
+  name?: string;
+  phone?: string;
+  state?: string;
+  district?: string;
+  taluk?: string;
+  localArea?: string;
+  permissions?: AdminPermission[];
+  ipAddress: string;
+}): Promise<{ status: number; body: Record<string, any> }> {
+  const { caller, role } = params;
+  const cleanEmail = (params.email || '').trim().toLowerCase();
+  const cleanState = (params.state || '').trim();
+  const cleanDistrict = (params.district || '').trim();
+  const cleanTaluk = (params.taluk || '').trim() || undefined;
+  const cleanLocalArea = (params.localArea || '').trim() || undefined;
+  const cleanName = (params.name || '').trim() || (cleanEmail ? deriveOfficerNameFromEmail(cleanEmail) : '');
+
+  if (role === 'CENTRAL_ADMIN' || caller.role === 'LOCAL_ADMIN') {
+    return {
+      status: 403,
+      body: {
+        success: false,
+        error: 'INSUFFICIENT_ROLE',
+        message: 'You do not have permission to invite this administrator role.',
+      },
+    };
+  }
+
+  if (role === 'STATE_ADMIN' && caller.role !== 'CENTRAL_ADMIN') {
+    return {
+      status: 403,
+      body: {
+        success: false,
+        error: 'INSUFFICIENT_ROLE',
+        message: 'Only Central Admin can invite State Administrators.',
+      },
+    };
+  }
+
+  if (!cleanEmail || !cleanState || (role === 'LOCAL_ADMIN' && !cleanDistrict)) {
+    return {
+      status: 400,
+      body: {
+        success: false,
+        error: 'MISSING_FIELDS',
+        message:
+          role === 'LOCAL_ADMIN'
+            ? 'Official email, state, and district are required.'
+            : 'Official email and assigned state are required.',
+      },
+    };
+  }
+
+  if (caller.role === 'STATE_ADMIN' && (!caller.state || caller.state.toLowerCase() !== cleanState.toLowerCase())) {
+    return {
+      status: 403,
+      body: {
+        success: false,
+        error: 'GEOGRAPHIC_SCOPE_VIOLATION',
+        message: `Forbidden. State Admin for '${caller.state}' cannot create Local Administrators for '${cleanState}'. Access Denied.`,
+      },
+    };
+  }
+
+  const existing = await findAnyAdminByEmail(cleanEmail);
+  if (existing) {
+    return {
+      status: 400,
+      body: {
+        success: false,
+        error: 'DUPLICATE_ADMIN',
+        message: 'An administrator account already exists with this email address.',
+      },
+    };
+  }
+
+  const defaultPermissions =
+    role === 'STATE_ADMIN' ? STATE_ADMIN_DEFAULT_PERMISSIONS : LOCAL_ADMIN_DEFAULT_PERMISSIONS;
+  const resolvedPermissions =
+    Array.isArray(params.permissions) && params.permissions.length > 0
+      ? params.permissions
+      : defaultPermissions;
+
+  const prefix = role === 'STATE_ADMIN' ? 'inv_state' : 'inv_local';
+  const token = `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+  const scopeLevel = role === 'STATE_ADMIN' ? 'STATE' : 'DISTRICT';
+
+  const invitation: AdminInvitation = {
+    id: `inv_${Date.now()}`,
+    email: cleanEmail,
+    name: cleanName,
+    phone: params.phone,
+    role,
+    scopeLevel,
+    state: cleanState,
+    ...(role === 'LOCAL_ADMIN' ? { district: cleanDistrict, taluk: cleanTaluk, localArea: cleanLocalArea } : {}),
+    permissions: resolvedPermissions,
+    invitationToken: token,
+    invitedBy: caller.id,
+    invitedByRole: caller.role,
+    invitedByName: caller.name,
+    status: 'PENDING',
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    createdAt: new Date().toISOString(),
+  };
+
+  await createAdminInvitation(invitation);
+
+  const nowIso = new Date().toISOString();
+  const newAdmin: AdminUser = {
+    id: `admin_${role === 'STATE_ADMIN' ? 'state' : 'local'}_${Date.now()}`,
+    email: cleanEmail,
+    name: cleanName,
+    phone: params.phone,
+    role,
+    scopeLevel,
+    state: cleanState,
+    ...(role === 'LOCAL_ADMIN' ? { district: cleanDistrict, taluk: cleanTaluk, localArea: cleanLocalArea } : {}),
+    permissions: resolvedPermissions,
+    status: 'INVITED',
+    invitedBy: caller.id,
+    invitedByRole: caller.role,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  await saveAdmin(newAdmin);
+
+  await recordAuditLog({
+    adminId: caller.id,
+    adminEmail: caller.email,
+    adminName: caller.name,
+    adminRole: caller.role,
+    action: role === 'STATE_ADMIN' ? 'CREATE_STATE_ADMIN' : 'CREATE_LOCAL_ADMIN',
+    resourceType: 'ADMIN',
+    resourceId: newAdmin.id,
+    geographicScope: { state: cleanState, district: cleanDistrict, taluk: cleanTaluk },
+    details: { officer: cleanName, email: cleanEmail, state: cleanState, district: cleanDistrict },
+    ipAddress: params.ipAddress,
+  });
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      message:
+        role === 'STATE_ADMIN'
+          ? `Official State Administrator invitation created for ${cleanState}.`
+          : `Local Administrator invitation created for ${cleanDistrict}, ${cleanState}.`,
+      invitation,
+      invitationToken: token,
+      admin: newAdmin,
+    },
+  };
+}
+
 /**
  * 16. Central Admin Creates State Admin
  */
@@ -3995,97 +4188,17 @@ app.post(
   requireAdminPermission('MANAGE_STATE_ADMINS'),
   async (req: AuthenticatedAdminRequest, res) => {
     try {
-      const centralAdmin = req.admin!;
-      const { name, email, phone, state, permissions } = req.body;
-
-      if (!name || !email || !state) {
-        return res.status(400).json({
-          success: false,
-          error: 'Name, official email, and assigned state are required.',
-        });
-      }
-
-      const existing = await findAdminByEmail(email);
-      if (existing) {
-        return res.status(400).json({
-          success: false,
-          error: 'DUPLICATE_ADMIN',
-          message: 'An administrator account already exists with this email address.',
-        });
-      }
-
-      const defaultPermissions: AdminPermission[] = [
-        'READ_SCHEME',
-        'CREATE_SCHEME',
-        'UPDATE_SCHEME',
-        'PUBLISH_SCHEME',
-        'APPROVE_SCHEME',
-        'REJECT_SCHEME',
-        'MANAGE_LOCAL_ADMINS',
-        'VIEW_ANALYTICS',
-        'VIEW_APPLICATIONS',
-        'MANAGE_APPLICATIONS',
-        'VIEW_AUDIT_LOGS',
-      ];
-
-      const token = `inv_state_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-      const invitation: AdminInvitation = {
-        id: `inv_${Date.now()}`,
-        email: email.toLowerCase().trim(),
-        name,
-        phone,
+      const result = await issueOfficerInvitation({
+        caller: req.admin!,
         role: 'STATE_ADMIN',
-        scopeLevel: 'STATE',
-        state,
-        permissions: Array.isArray(permissions) && permissions.length > 0 ? permissions : defaultPermissions,
-        invitationToken: token,
-        invitedBy: centralAdmin.id,
-        invitedByRole: 'CENTRAL_ADMIN',
-        invitedByName: centralAdmin.name,
-        status: 'PENDING',
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days
-        createdAt: new Date().toISOString(),
-      };
-
-      await createAdminInvitation(invitation);
-
-      // Pre-create invited admin record
-      const newAdmin: AdminUser = {
-        id: `admin_state_${Date.now()}`,
-        email: email.toLowerCase().trim(),
-        name,
-        phone,
-        role: 'STATE_ADMIN',
-        scopeLevel: 'STATE',
-        state,
-        permissions: invitation.permissions,
-        status: 'INVITED',
-        invitedBy: centralAdmin.id,
-        invitedByRole: 'CENTRAL_ADMIN',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      await saveAdmin(newAdmin);
-
-      await recordAuditLog({
-        adminId: centralAdmin.id,
-        adminEmail: centralAdmin.email,
-        adminName: centralAdmin.name,
-        adminRole: 'CENTRAL_ADMIN',
-        action: 'CREATE_STATE_ADMIN',
-        resourceType: 'ADMIN',
-        resourceId: newAdmin.id,
-        geographicScope: { state },
-        details: { officer: name, email, state },
+        email: req.body?.email,
+        name: req.body?.name,
+        phone: req.body?.phone,
+        state: req.body?.state,
+        permissions: req.body?.permissions,
         ipAddress: req.ip || '127.0.0.1',
       });
-
-      res.json({
-        success: true,
-        message: `Official State Administrator invitation created for ${state}.`,
-        invitationToken: token,
-        admin: newAdmin,
-      });
+      res.status(result.status).json(result.body);
     } catch (err: any) {
       console.error('Create state admin error:', err);
       res.status(500).json({ success: false, error: err.message });
@@ -4094,7 +4207,7 @@ app.post(
 );
 
 /**
- * 17. State Admin Creates Local Admin (Geographic Scope Enforced)
+ * 17. Central or State Admin Creates Local Admin (Geographic Scope Enforced)
  */
 app.post(
   '/api/admin/local-admins',
@@ -4103,108 +4216,20 @@ app.post(
   requireAdminPermission('MANAGE_LOCAL_ADMINS'),
   async (req: AuthenticatedAdminRequest, res) => {
     try {
-      const caller = req.admin!;
-      const { name, email, phone, state, district, taluk, localArea, permissions } = req.body;
-
-      if (!name || !email || !state || !district) {
-        return res.status(400).json({
-          success: false,
-          error: 'Name, official email, state, and district are required.',
-        });
-      }
-
-      // STRICT GEOGRAPHIC SCOPE ENFORCEMENT:
-      // A State Admin can ONLY create Local Admins inside their assigned state
-      if (caller.role === 'STATE_ADMIN') {
-        if (!caller.state || caller.state.toLowerCase() !== state.toLowerCase()) {
-          return res.status(403).json({
-            success: false,
-            error: 'GEOGRAPHIC_SCOPE_VIOLATION',
-            message: `Forbidden. State Admin for '${caller.state}' cannot create Local Administrators for '${state}'. Access Denied.`,
-          });
-        }
-      }
-
-      const existing = await findAdminByEmail(email);
-      if (existing) {
-        return res.status(400).json({
-          success: false,
-          error: 'DUPLICATE_ADMIN',
-          message: 'An administrator account already exists with this email address.',
-        });
-      }
-
-      const defaultPermissions: AdminPermission[] = [
-        'READ_SCHEME',
-        'MANAGE_HELP_CENTRES',
-        'VIEW_APPLICATIONS',
-        'MANAGE_APPLICATIONS',
-        'VIEW_AUDIT_LOGS',
-      ];
-
-      const token = `inv_local_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-      const invitation: AdminInvitation = {
-        id: `inv_${Date.now()}`,
-        email: email.toLowerCase().trim(),
-        name,
-        phone,
+      const result = await issueOfficerInvitation({
+        caller: req.admin!,
         role: 'LOCAL_ADMIN',
-        scopeLevel: 'DISTRICT',
-        state,
-        district,
-        taluk,
-        localArea,
-        permissions: Array.isArray(permissions) && permissions.length > 0 ? permissions : defaultPermissions,
-        invitationToken: token,
-        invitedBy: caller.id,
-        invitedByRole: caller.role,
-        invitedByName: caller.name,
-        status: 'PENDING',
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        createdAt: new Date().toISOString(),
-      };
-
-      await createAdminInvitation(invitation);
-
-      const newAdmin: AdminUser = {
-        id: `admin_local_${Date.now()}`,
-        email: email.toLowerCase().trim(),
-        name,
-        phone,
-        role: 'LOCAL_ADMIN',
-        scopeLevel: 'DISTRICT',
-        state,
-        district,
-        taluk,
-        localArea,
-        permissions: invitation.permissions,
-        status: 'INVITED',
-        invitedBy: caller.id,
-        invitedByRole: caller.role,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      await saveAdmin(newAdmin);
-
-      await recordAuditLog({
-        adminId: caller.id,
-        adminEmail: caller.email,
-        adminName: caller.name,
-        adminRole: caller.role,
-        action: 'CREATE_LOCAL_ADMIN',
-        resourceType: 'ADMIN',
-        resourceId: newAdmin.id,
-        geographicScope: { state, district, taluk },
-        details: { officer: name, district, state },
+        email: req.body?.email,
+        name: req.body?.name,
+        phone: req.body?.phone,
+        state: req.body?.state,
+        district: req.body?.district,
+        taluk: req.body?.taluk,
+        localArea: req.body?.localArea,
+        permissions: req.body?.permissions,
         ipAddress: req.ip || '127.0.0.1',
       });
-
-      res.json({
-        success: true,
-        message: `Local Administrator invitation created for ${district}, ${state}.`,
-        invitationToken: token,
-        admin: newAdmin,
-      });
+      res.status(result.status).json(result.body);
     } catch (err: any) {
       console.error('Create local admin error:', err);
       res.status(500).json({ success: false, error: err.message });
@@ -4213,19 +4238,18 @@ app.post(
 );
 
 /**
- * 18. Update Administrator Status (Enable / Disable)
+ * 18. Update Administrator Status (Enable / Disable / Suspend)
  */
-app.put('/api/admin/users/:id/status', requireAdminAuth, async (req: AuthenticatedAdminRequest, res) => {
+async function handleUpdateAdminStatus(req: AuthenticatedAdminRequest, res: express.Response) {
   try {
     const caller = req.admin!;
-    const { status } = req.body; // 'ACTIVE' | 'DISABLED'
-    const targetAdmin = await findAdminById(req.params.id);
+    const { status } = req.body; // 'ACTIVE' | 'SUSPENDED' | 'DISABLED'
+    const targetAdmin = await findAnyAdminById(req.params.id);
 
     if (!targetAdmin) {
       return res.status(404).json({ success: false, error: 'Administrator not found' });
     }
 
-    // Role Hierarchy & Scope enforcement
     if (caller.role === 'LOCAL_ADMIN') {
       return res.status(403).json({ success: false, error: 'Local Admins cannot change administrator statuses.' });
     }
@@ -4259,7 +4283,10 @@ app.put('/api/admin/users/:id/status', requireAdminAuth, async (req: Authenticat
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
-});
+}
+
+app.put('/api/admin/users/:id/status', requireAdminAuth, handleUpdateAdminStatus);
+app.patch('/api/admin/users/:id/status', requireAdminAuth, handleUpdateAdminStatus);
 
 /**
  * 19. Administrative Audit Logs (Scope Aware)
@@ -4281,7 +4308,7 @@ app.get(
 );
 
 /**
- * 20. List Pending Invitations (Scope Aware)
+ * 20. List & Issue Invitations (Scope Aware)
  */
 app.get('/api/admin/invitations', requireAdminAuth, async (req: AuthenticatedAdminRequest, res) => {
   try {
@@ -4292,6 +4319,34 @@ app.get('/api/admin/invitations', requireAdminAuth, async (req: AuthenticatedAdm
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
+app.post(
+  '/api/admin/invitations',
+  requireAdminAuth,
+  requireAdminRole('CENTRAL_ADMIN', 'STATE_ADMIN'),
+  async (req: AuthenticatedAdminRequest, res) => {
+    try {
+      const role: AdminRole = req.body?.role === 'LOCAL_ADMIN' ? 'LOCAL_ADMIN' : 'STATE_ADMIN';
+      const result = await issueOfficerInvitation({
+        caller: req.admin!,
+        role,
+        email: req.body?.email,
+        name: req.body?.name,
+        phone: req.body?.phone,
+        state: req.body?.state,
+        district: req.body?.district,
+        taluk: req.body?.taluk,
+        localArea: req.body?.localArea,
+        permissions: req.body?.permissions,
+        ipAddress: req.ip || '127.0.0.1',
+      });
+      res.status(result.status).json(result.body);
+    } catch (err: any) {
+      console.error('Create invitation error:', err);
+      res.status(500).json({ success: false, error: err.message });
+    }
+  }
+);
 
 
 // Serve Vite in dev or static files in production

@@ -108,22 +108,17 @@ export function enrichAdminUser(user: AdminUser): AdminUser {
   }
 }
 
-export async function findAdminByEmail(emailOrUid: string): Promise<AdminUser | null> {
+export async function findAnyAdminByEmail(emailOrUid: string): Promise<AdminUser | null> {
   const normalized = emailOrUid.trim().toLowerCase();
-  if (!isAllowedAdminEmail(normalized)) {
-    return null;
-  }
+  if (!normalized) return null;
 
   if (isPostgresConnected && db) {
     try {
       const records = await db.select().from(admins)
-        .where(eq(admins.email, ALLOWED_ADMIN_EMAIL))
+        .where(or(eq(admins.email, normalized), eq(admins.adminUid, emailOrUid.trim())))
         .limit(1);
       if (records.length > 0) {
         const row = records[0];
-        if (!isAllowedAdminEmail(row.email)) {
-          return null;
-        }
         const user: AdminUser = {
           id: row.adminUid,
           email: row.email,
@@ -153,7 +148,7 @@ export async function findAdminByEmail(emailOrUid: string): Promise<AdminUser | 
   }
 
   for (const admin of MEMORY_ADMINS.values()) {
-    if (isAllowedAdminEmail(admin.email)) {
+    if (admin.email.toLowerCase() === normalized || admin.id.toLowerCase() === normalized) {
       return enrichAdminUser({ ...admin });
     }
   }
@@ -161,15 +156,21 @@ export async function findAdminByEmail(emailOrUid: string): Promise<AdminUser | 
   return null;
 }
 
-export async function findAdminById(id: string): Promise<AdminUser | null> {
+export async function findAdminByEmail(emailOrUid: string): Promise<AdminUser | null> {
+  const normalized = emailOrUid.trim().toLowerCase();
+  if (!isAllowedAdminEmail(normalized)) {
+    return null;
+  }
+  const found = await findAnyAdminByEmail(normalized);
+  return found && isAllowedAdminEmail(found.email) ? found : null;
+}
+
+export async function findAnyAdminById(id: string): Promise<AdminUser | null> {
   if (isPostgresConnected && db) {
     try {
       const records = await db.select().from(admins).where(eq(admins.adminUid, id)).limit(1);
       if (records.length > 0) {
         const row = records[0];
-        if (!isAllowedAdminEmail(row.email)) {
-          return null;
-        }
         const user: AdminUser = {
           id: row.adminUid,
           email: row.email,
@@ -199,10 +200,15 @@ export async function findAdminById(id: string): Promise<AdminUser | null> {
   }
 
   const inMem = MEMORY_ADMINS.get(id);
-  if (!inMem || !isAllowedAdminEmail(inMem.email)) {
+  return inMem ? enrichAdminUser({ ...inMem }) : null;
+}
+
+export async function findAdminById(id: string): Promise<AdminUser | null> {
+  const found = await findAnyAdminById(id);
+  if (!found || !isAllowedAdminEmail(found.email)) {
     return null;
   }
-  return enrichAdminUser({ ...inMem });
+  return found;
 }
 
 export async function saveAdmin(admin: AdminUser, passwordHash?: string): Promise<AdminUser> {
