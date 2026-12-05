@@ -24,6 +24,16 @@ export const AdminPortalRoot: React.FC<AdminPortalRootProps> = ({ onSwitchToCiti
   const [recentActivity, setRecentActivity] = useState<AdminAuditLog[]>([]);
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
   const [isBiometricModalOpen, setIsBiometricModalOpen] = useState<boolean>(false);
+  const [autoOpenInvite, setAutoOpenInvite] = useState<boolean>(false);
+
+  const handleNavigateAdminTab = (tab: string) => {
+    if (tab === 'users:invite') {
+      setActiveTab('users');
+      setAutoOpenInvite(true);
+    } else {
+      setActiveTab(tab);
+    }
+  };
 
   const AUTHORIZED_ADMIN_EMAIL = 'karthikgondhali@gmail.com';
 
@@ -163,14 +173,14 @@ export const AdminPortalRoot: React.FC<AdminPortalRootProps> = ({ onSwitchToCiti
             currentAdmin={currentAdmin}
             stats={stats}
             recentActivity={recentActivity}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={handleNavigateAdminTab}
           />
         )}
 
         {activeTab === 'analytics' && (
           <AdminAnalyticsDashboard
             currentAdmin={currentAdmin}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={handleNavigateAdminTab}
           />
         )}
 
@@ -196,6 +206,8 @@ export const AdminPortalRoot: React.FC<AdminPortalRootProps> = ({ onSwitchToCiti
           <AdminUserManagement
             currentAdmin={currentAdmin}
             onRefreshDashboard={() => fetchDashboardStats(token)}
+            autoOpenInvite={autoOpenInvite}
+            onAutoOpenHandled={() => setAutoOpenInvite(false)}
           />
         )}
 

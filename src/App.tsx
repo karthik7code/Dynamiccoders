@@ -19,6 +19,7 @@ import { AiFormGuideView } from './components/AiFormGuideView';
 import { EligibilityDatabaseView } from './components/EligibilityDatabaseView';
 import { AiSchemeSuggester } from './components/AiSchemeSuggester';
 import { AiAssistantWidget } from './components/AiAssistantWidget';
+import { GmailIntegrationView } from './components/GmailIntegrationView';
 import { Footer } from './components/Footer';
 
 import { CitizenLoginPage } from './components/CitizenLoginPage';
@@ -588,6 +589,14 @@ export function App() {
               userProfile={userProfile}
               onSelectScheme={(schemeTitle) => handleAskAiAboutScheme(schemeTitle)}
               onNavigateToTab={(tab) => setCurrentTab(tab)}
+            />
+          )}
+
+          {currentTab === 'gmail' && (
+            <GmailIntegrationView
+              userProfile={userProfile}
+              evaluatedResults={evaluatedResults}
+              selectedLang={selectedLang}
             />
           )}
 

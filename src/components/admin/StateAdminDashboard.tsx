@@ -470,10 +470,10 @@ export const StateAdminDashboard: React.FC<StateAdminDashboardProps> = ({
 
             <div className="mt-3 pt-2 border-t border-slate-100">
               <button
-                onClick={() => onNavigateTab('users')}
+                onClick={() => onNavigateTab('users:invite')}
                 className="w-full py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
               >
-                + Provision New District Admin
+                + Provision & Email New District Nodal Officer
               </button>
             </div>
           </div>

@@ -191,7 +191,7 @@ async function generateGeminiContentWithRetry(params: GeminiCallParams): Promise
   const preferred = params.preferredModel || 'gemini-2.5-flash';
   const candidateModels = [
     preferred,
-    ...(params.fallbackModels || ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'])
+    ...(params.fallbackModels || ['gemini-2.5-flash', 'gemini-2.5-flash', 'gemini-flash-latest'])
   ];
 
   // Remove duplicates while preserving priority order
@@ -1460,7 +1460,7 @@ Respond strictly in valid JSON format:
 
         const response = await generateGeminiContentWithRetry({
           preferredModel: 'gemini-2.5-flash',
-          fallbackModels: ['gemini-3.8-flash', 'gemini-flash-latest'],
+          fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
           contents: prompt,
           config: {
             responseMimeType: 'application/json',
@@ -1575,7 +1575,7 @@ Return strict JSON:
 
         const geminiCall = generateGeminiContentWithRetry({
           preferredModel: 'gemini-2.5-flash',
-          fallbackModels: ['gemini-3.8-flash', 'gemini-flash-latest'],
+          fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
           contents: prompt,
           config: {
             responseMimeType: 'application/json',
@@ -1683,7 +1683,7 @@ Generate a detailed, friendly, personalized explanation in JSON format with:
 Respond strictly with valid JSON.`;
 
       const response = await generateGeminiContentWithRetry({
-        preferredModel: 'gemini-3.8-flash',
+        preferredModel: 'gemini-2.5-flash',
         fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
         contents: prompt,
         config: {
@@ -1776,7 +1776,7 @@ Return JSON format:
 
       const response = await generateGeminiContentWithRetry({
         preferredModel: 'gemini-2.5-flash',
-        fallbackModels: ['gemini-3.8-flash', 'gemini-flash-latest'],
+        fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
         contents: `User asks about field "${fieldName || 'Form Filling'}": "${question}"`,
         config: {
           systemInstruction: systemPrompt,
@@ -1881,7 +1881,7 @@ Provide a concise 2-sentence overall audit verdict and 2 actionable recommendati
 
         const response = await generateGeminiContentWithRetry({
           preferredModel: 'gemini-2.5-flash',
-          fallbackModels: ['gemini-3.8-flash', 'gemini-flash-latest'],
+          fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
           contents: prompt,
         });
         aiSummary = response.text || '';
@@ -2009,7 +2009,7 @@ Return JSON format:
     const promptText = `User Query: "${message}"`;
 
     const response = await generateGeminiContentWithRetry({
-      preferredModel: 'gemini-3.8-flash',
+      preferredModel: 'gemini-2.5-flash',
       fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
       contents: promptText,
       config: {
@@ -2122,7 +2122,7 @@ Source Text to Speak:
 "${text.slice(0, 500)}"`;
 
       const response = await generateGeminiContentWithRetry({
-        preferredModel: 'gemini-3.8-flash',
+        preferredModel: 'gemini-2.5-flash',
         fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
         contents: prompt,
       });
@@ -2193,7 +2193,7 @@ Return strict JSON:
 }`;
 
       const response = await generateGeminiContentWithRetry({
-        preferredModel: 'gemini-3.8-flash',
+        preferredModel: 'gemini-2.5-flash',
         fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
         contents: prompt,
         config: {
@@ -2290,7 +2290,7 @@ Source Text:
 ${text}`;
 
       const response = await generateGeminiContentWithRetry({
-        preferredModel: 'gemini-3.8-flash',
+        preferredModel: 'gemini-2.5-flash',
         fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
         contents: prompt,
       });
@@ -2361,7 +2361,7 @@ Return a strict JSON object mapping each original string to its translated strin
 }`;
 
       const response = await generateGeminiContentWithRetry({
-        preferredModel: 'gemini-3.8-flash',
+        preferredModel: 'gemini-2.5-flash',
         fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
         contents: prompt,
         config: {
@@ -2437,7 +2437,7 @@ Return strict JSON:
 }`;
 
       const response = await generateGeminiContentWithRetry({
-        preferredModel: 'gemini-3.8-flash',
+        preferredModel: 'gemini-2.5-flash',
         fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
         contents: prompt,
         config: {
@@ -2547,7 +2547,7 @@ Return strictly valid JSON matching this schema:
 
           const response = await generateGeminiContentWithRetry({
             preferredModel: 'gemini-2.5-flash',
-            fallbackModels: ['gemini-3.8-flash', 'gemini-flash-latest'],
+            fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
             contents: [
               {
                 role: 'user',
@@ -2848,7 +2848,7 @@ app.post('/api/gemini/generate', async (req, res) => {
     const selectedModel = model || 'gemini-2.5-flash';
     const response = await generateGeminiContentWithRetry({
       preferredModel: selectedModel,
-      fallbackModels: ['gemini-3.8-flash', 'gemini-flash-latest'],
+      fallbackModels: ['gemini-2.5-flash', 'gemini-flash-latest'],
       contents: prompt,
       config: {
         ...(systemInstruction ? { systemInstruction } : {}),

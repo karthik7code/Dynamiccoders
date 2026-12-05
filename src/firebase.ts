@@ -1,4 +1,12 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
+import {
+  getAuth,
+  signInWithPopup,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signOut as firebaseSignOut,
+  User
+} from 'firebase/auth';
 import { 
   getFirestore, 
   collection, 
@@ -26,12 +34,79 @@ import {
 } from './types';
 import firebaseConfig from '../firebase-applet-config.json';
 
-// Initialize Firebase App
+// Initialize Firebase App (reuse existing instance if already initialized)
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
+// Initialize Firebase Auth for Google Workspace / Gmail OAuth
+export const auth = getAuth(app);
+
+// All 14 configured Google Workspace Gmail OAuth scopes
+export const GMAIL_SCOPES = [
+  'https://mail.google.com/',
+  'https://www.googleapis.com/auth/gmail.addons.current.action.compose',
+  'https://www.googleapis.com/auth/gmail.addons.current.message.action',
+  'https://www.googleapis.com/auth/gmail.addons.current.message.metadata',
+  'https://www.googleapis.com/auth/gmail.addons.current.message.readonly',
+  'https://www.googleapis.com/auth/gmail.compose',
+  'https://www.googleapis.com/auth/gmail.insert',
+  'https://www.googleapis.com/auth/gmail.labels',
+  'https://www.googleapis.com/auth/gmail.metadata',
+  'https://www.googleapis.com/auth/gmail.modify',
+  'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/gmail.send',
+  'https://www.googleapis.com/auth/gmail.settings.basic',
+  'https://www.googleapis.com/auth/gmail.settings.sharing',
+];
+
+const googleWorkspaceProvider = new GoogleAuthProvider();
+GMAIL_SCOPES.forEach((scope) => {
+  googleWorkspaceProvider.addScope(scope);
+});
+
+// Strictly in-memory OAuth access token cache (never persisted to localStorage/sessionStorage)
+let cachedAccessToken: string | null = null;
+
+export function initGoogleWorkspaceAuth(
+  callback: (state: { user: User | null; isAuthenticated: boolean; needsTokenRefresh: boolean }) => void
+) {
+  return onAuthStateChanged(auth, (user) => {
+    if (user) {
+      callback({
+        user,
+        isAuthenticated: true,
+        needsTokenRefresh: cachedAccessToken === null,
+      });
+    } else {
+      cachedAccessToken = null;
+      callback({
+        user: null,
+        isAuthenticated: false,
+        needsTokenRefresh: false,
+      });
+    }
+  });
+}
+
+export async function googleWorkspaceSignIn(): Promise<{ user: User; accessToken: string | null }> {
+  const result = await signInWithPopup(auth, googleWorkspaceProvider);
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  cachedAccessToken = credential?.accessToken ?? null;
+  return { user: result.user, accessToken: cachedAccessToken };
+}
+
+export function getWorkspaceAccessToken(): string | null {
+  return cachedAccessToken;
+}
+
+export async function googleWorkspaceLogout(): Promise<void> {
+  cachedAccessToken = null;
+  await firebaseSignOut(auth);
+}
+
 // Initialize Firestore with custom databaseId if configured
-export const db: Firestore = firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
-  ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+const configuredDatabaseId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
+export const db: Firestore = configuredDatabaseId && configuredDatabaseId !== '(default)'
+  ? getFirestore(app, configuredDatabaseId)
   : getFirestore(app);
 
 // Firestore Collection Names

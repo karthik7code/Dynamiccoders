@@ -27,7 +27,8 @@ import {
   Edit3,
   BadgeCheck,
   Check,
-  Languages
+  Languages,
+  Mail
 } from 'lucide-react';
 import { LanguageOption, UserProfile } from '../types';
 import {
@@ -232,9 +233,29 @@ export const Header: React.FC<HeaderProps> = ({
                   <Database className="w-4 h-4 text-emerald-600" />
                   <span>{t('database', selectedLang)}</span>
                 </button>
+                <button
+                  onClick={() => { setCurrentTab('gmail'); setShowToolsMenu(false); }}
+                  className="w-full text-left px-4 py-2 hover:bg-slate-50 text-xs font-bold text-slate-800 flex items-center gap-2 text-rose-700"
+                >
+                  <Mail className="w-4 h-4 text-rose-600" />
+                  <span>Gmail Inbox & Alerts</span>
+                </button>
               </div>
             )}
           </div>
+
+          <button
+            onClick={() => setCurrentTab('gmail')}
+            className={`px-3 py-2 rounded-xl transition-colors flex items-center gap-1.5 ${
+              currentTab === 'gmail'
+                ? 'bg-[#00003c] text-white font-extrabold shadow-xs ring-2 ring-rose-400'
+                : 'text-slate-700 hover:text-[#00003c] hover:bg-slate-100'
+            }`}
+            title="Google Workspace Gmail Inbox & Scheme Alerts"
+          >
+            <Mail className="w-3.5 h-3.5 text-rose-500" />
+            <span>Gmail</span>
+          </button>
 
           <button
             onClick={() => setCurrentTab('database')}
@@ -905,6 +926,15 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             {t('walletTitle', selectedLang)}
+          </button>
+          <button
+            onClick={() => { setCurrentTab('gmail'); setMobileMenuOpen(false); }}
+            className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 ${
+              currentTab === 'gmail' ? 'bg-[#00003c] text-white' : 'text-rose-700 bg-rose-50/70'
+            }`}
+          >
+            <Mail className="w-3.5 h-3.5 text-rose-500" />
+            <span>Gmail Inbox & Scheme Alerts</span>
           </button>
           <button
             onClick={() => { setCurrentTab('database'); setMobileMenuOpen(false); }}

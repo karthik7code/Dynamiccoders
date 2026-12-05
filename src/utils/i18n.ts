@@ -373,6 +373,15 @@ export const TRANSLATIONS: Record<string, Translations> = {
     copilotSub: "விண்ணப்ப படிவங்களை எளிதாக நிரப்ப உதவும் AI வழிகாட்டி.",
     walletTitle: "ஸ்மார்ட் ஆவண பணப்பை",
     walletSub: "சான்றிதழ்களின் காலாவதி தேதியை முன்னரே நினைவூட்டும் வசதி.",
+    recommender: "AI திட்ட பரிந்துரை",
+    formguide: "AI படிவ வழிகாட்டி",
+    helpCenters: "உதவி மையங்கள்",
+    nearbyCenters: "அருகிலுள்ள மையங்கள்",
+    adminPortal: "நிர்வாக போர்டல்",
+    citizenPortal: "குடிமக்கள் போர்டல்",
+    signOut: "வெளியேறு",
+    signIn: "உள்நுழைக",
+    database: "தகுதி தரவுத்தளம்",
   },
 
   te: {
@@ -433,6 +442,15 @@ export const TRANSLATIONS: Record<string, Translations> = {
     copilotSub: "మీ ప్రొఫైల్ నుండి దరఖాస్తు ఫారమ్‌లను సులభంగా పూరించండి.",
     walletTitle: "స్మార్ట్ డాక్యుమెంట్ వ్యాలెట్",
     walletSub: "ధృవపత్రాల గడువు ముగియడానికి ముందే హెచ్చరికలు పొందండి.",
+    recommender: "AI పథకాల సిఫార్సు",
+    formguide: "AI ఫారమ్ గైడ్",
+    helpCenters: "సహాయ కేంద్రాలు",
+    nearbyCenters: "సమీప కేంద్రాలు",
+    adminPortal: "అడ్మిన్ పోర్టల్",
+    citizenPortal: "పౌర పోర్టల్",
+    signOut: "సైన్ అవుట్",
+    signIn: "సైన్ ఇన్",
+    database: "అర్హత డేటాబేస్",
   },
 
   kn: {
@@ -493,6 +511,15 @@ export const TRANSLATIONS: Record<string, Translations> = {
     copilotSub: "ಅರ್ಜಿ ಫಾರ್ಮ್‌ಗಳನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಭರ್ತಿ ಮಾಡಲು ನೆರವು.",
     walletTitle: "ಸ್ಮಾರ್ಟ್ ದಾಖಲೆಗಳ ವಾಲೆಟ್",
     walletSub: "ಪ್ರಮಾಣಪತ್ರಗಳ ಅವಧಿ ಮುಗಿಯುವ ಮುನ್ನ ಮುನ್ನೆಚ್ಚರಿಕೆ ಸಂದೇಶಗಳು.",
+    recommender: "AI ಯೋಜನಾ ಶಿಫಾರಸು",
+    formguide: "AI ಅರ್ಜಿ ಮಾರ್ಗದರ್ಶಿ",
+    helpCenters: "ಸಹಾಯ ಕೇಂದ್ರಗಳು",
+    nearbyCenters: "ಹತ್ತಿರದ ಕೇಂದ್ರಗಳು",
+    adminPortal: "ಆಡಳಿತ ಪೋರ್ಟಲ್",
+    citizenPortal: "ನಾಗರಿಕ ಪೋರ್ಟಲ್",
+    signOut: "ಸೈನ್ ಔಟ್",
+    signIn: "ಸೈನ್ ಇನ್",
+    database: "ಅರ್ಹತಾ ಮ್ಯಾಟ್ರಿಕ್ಸ್",
   },
 
   bn: {
@@ -553,6 +580,15 @@ export const TRANSLATIONS: Record<string, Translations> = {
     copilotSub: "আবেদন ফর্ম সহজে পূরণ করার জন্য AI গাইড।",
     walletTitle: "স্মার্ট ডকুমেন্টস ওয়ালেট",
     walletSub: "সার্টিফিকেটের মেয়াদ শেষ হওয়ার আগেই সতর্ক বার্তা পান।",
+    recommender: "AI প্রকল্প সুপারিশ",
+    formguide: "AI ফর্ম গাইড",
+    helpCenters: "সহায়তা কেন্দ্র",
+    nearbyCenters: "নিকটবর্তী কেন্দ্র",
+    adminPortal: "অ্যাডমিন পোর্টাল",
+    citizenPortal: "নাগরিক পোর্টাল",
+    signOut: "লগ আউট",
+    signIn: "সাইন ইন",
+    database: "যোগ্যতা ম্যাট্রিক্স",
   },
 
   gu: {
@@ -613,14 +649,66 @@ export const TRANSLATIONS: Record<string, Translations> = {
     copilotSub: "અરજી ફોર્મ સરળતાથી ભરવા માટે AI માર્ગદર્શિકા.",
     walletTitle: "સ્માર્ટ દસ્તાવેજ વોલેટ",
     walletSub: "પ્રમાણપત્રોની મુદત પૂરી થતા પહેલા એલર્ટ મેળવો.",
+    recommender: "AI યોજના ભલામણ",
+    formguide: "AI ફોર્મ માર્ગદર્શિકા",
+    helpCenters: "સહાય કેન્દ્રો",
+    nearbyCenters: "નજીકના કેન્દ્રો",
+    adminPortal: "એડમિન પોર્ટલ",
+    citizenPortal: "નાગરિક પોર્ટલ",
+    signOut: "સાઇન આઉટ",
+    signIn: "સાઇન ઇન",
+    database: "પાત્રતા મેટ્રિક્સ",
   }
+};
+
+const FALLBACK_LANG_MAP: Record<string, string> = {
+  bho: 'hi',
+  mai: 'hi',
+  sa: 'hi',
+  ne: 'hi',
+  doi: 'hi',
+  awa: 'hi',
+  hne: 'hi',
+  bgc: 'hi',
+  raj: 'hi',
+  mwr: 'hi',
+  bns: 'hi',
+  bfy: 'hi',
+  mag: 'hi',
+  anp: 'hi',
+  kfy: 'hi',
+  gbm: 'hi',
+  gon: 'hi',
+  kru: 'hi',
+  unr: 'hi',
+  hlb: 'hi',
+  sck: 'hi',
+  hoc: 'hi',
+  lbj: 'hi',
+  mup: 'hi',
+  gom: 'mr',
+  tcy: 'kn',
+  kfa: 'kn',
+  bgj: 'kn',
+  saz: 'ta',
+  bhb: 'gu',
+  trx: 'bn',
+  as: 'bn',
+  or: 'bn',
+  spv: 'bn',
+  ml: 'ta',
+  pa: 'hi',
+  ur: 'hi',
+  sd: 'hi',
+  ks: 'hi',
 };
 
 /**
  * Translator helper function
  */
 export function t(key: string, lang: string = 'en'): string {
-  const langDict = TRANSLATIONS[lang] || TRANSLATIONS['en'];
+  const mappedLang = TRANSLATIONS[lang] ? lang : (FALLBACK_LANG_MAP[lang] || 'en');
+  const langDict = TRANSLATIONS[mappedLang] || TRANSLATIONS['en'];
   if (langDict && langDict[key]) {
     return langDict[key];
   }

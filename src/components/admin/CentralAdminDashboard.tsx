@@ -477,11 +477,11 @@ export const CentralAdminDashboard: React.FC<CentralAdminDashboardProps> = ({
 
             <div className="mt-4 pt-3 border-t border-slate-100">
               <button
-                onClick={() => onNavigateTab('users')}
+                onClick={() => onNavigateTab('users:invite')}
                 className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Onboard New State Nodal Officer</span>
+                <span>Onboard & Email New State Nodal Officer</span>
               </button>
             </div>
           </div>

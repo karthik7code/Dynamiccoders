@@ -1,3 +1,5 @@
+import { TRANSLATIONS } from './i18n';
+
 /**
  * Digital India Bhashini (भाषिणी) Language & Translation Engine for JanAI
  * National Language Translation Mission (NLTM) - MeitY, Government of India
@@ -285,7 +287,77 @@ export const BHASHINI_UI_DICTIONARY: Record<string, Record<string, string>> = {
     bn: 'প্রকল্প তালিকা',
     gu: 'યોજના યાદી',
   },
+  'Gmail': {
+    hi: 'जीमेल',
+    kn: 'ಜಿಮೇಲ್',
+    te: 'జిమెయిల్',
+    ta: 'ஜிமெயில்',
+    mr: 'जीमेल',
+    bn: 'জিমেইল',
+    gu: 'જીમેલ',
+  },
+  'Gmail Inbox & Alerts': {
+    hi: 'जीमेल इनबॉक्स और अलर्ट',
+    kn: 'ಜಿಮೇಲ್ ಇನ್‌ಬಾಕ್ಸ್ ಮತ್ತು ಅಲರ್ಟ್‌ಗಳು',
+    te: 'జిమెయిల్ ఇన్‌బాక్స్ & అలర్ట్‌లు',
+    ta: 'ஜிமெயில் இன்பாக்ஸ் & விழிப்பூட்டல்கள்',
+    mr: 'जीमेल इनबॉक्स आणि अलर्ट',
+    bn: 'জিমেইল ইনবক্স ও অ্যালার্ট',
+    gu: 'જીમેલ ઇનબોક્સ અને એલર્ટ્સ',
+  },
+  'Citizen Portal Sign-In': {
+    hi: 'नागरिक पोर्टल साइन-इन',
+    kn: 'ನಾಗರಿಕ ಪೋರ್ಟಲ್ ಸೈನ್-ಇನ್',
+    te: 'పౌర పోర్టల్ సైన్-ఇన్',
+    ta: 'குடிமக்கள் போர்டல் உள்நுழைவு',
+    mr: 'नागरिक पोर्टल साइन-इन',
+    bn: 'নাগরিক পোর্টাল সাইন-ইন',
+    gu: 'નાગરિક પોર્ટल સાઇન-ઇન',
+  },
+  'Sign in with Google': {
+    hi: 'Google से साइन इन करें',
+    kn: 'Google ಮೂಲಕ ಸೈನ್ ಇನ್ ಮಾಡಿ',
+    te: 'Google తో సైన్ ఇన్ చేయండి',
+    ta: 'Google மூலம் உள்நுழையவும்',
+    mr: 'Google सह साइन इन करा',
+    bn: 'Google দিয়ে সাইন ইন করুন',
+    gu: 'Google થી સાઇન ઇન કરો',
+  },
+  'Sign in with Google (Connect Gmail)': {
+    hi: 'Google से साइन इन करें (जीमेल जोड़ें)',
+    kn: 'Google ಮೂಲಕ ಸೈನ್ ಇನ್ ಮಾಡಿ (ಜಿಮೇಲ್ ಸಂಪರ್ಕಿಸಿ)',
+    te: 'Google తో సైన్ ఇన్ చేయండి (జిమెయిల్ కనెక్ట్ చేయండి)',
+    ta: 'Google மூலம் உள்நுழையவும் (ஜிமெயில் இணைக்கவும்)',
+    mr: 'Google सह साइन इन करा (जीमेल जोडा)',
+    bn: 'Google দিয়ে সাইন ইন করুন (জিমেইল সংযুক্ত করুন)',
+    gu: 'Google થી સાઇન ઇન કરો (જીમેલ જોડો)',
+  },
 };
+
+// Seed BHASHINI_UI_DICTIONARY from TRANSLATIONS so all static i18n keys also work in DOM text-node translation
+(function seedDictionaryFromI18n() {
+  const enDict = TRANSLATIONS['en'] || {};
+  Object.entries(enDict).forEach(([key, enText]) => {
+    if (!enText) return;
+    if (!BHASHINI_UI_DICTIONARY[enText]) {
+      BHASHINI_UI_DICTIONARY[enText] = {};
+    }
+    Object.keys(TRANSLATIONS).forEach((langCode) => {
+      if (langCode === 'en') return;
+      const translated = TRANSLATIONS[langCode]?.[key];
+      if (translated && !BHASHINI_UI_DICTIONARY[enText][langCode]) {
+        BHASHINI_UI_DICTIONARY[enText][langCode] = translated;
+      }
+    });
+  });
+})();
+
+// Track each DOM Text node's original English text in a WeakMap so parent elements with multiple text nodes never conflict
+const originalNodeTextMap = new WeakMap<Node, string>();
+let activeTargetLang = 'en';
+let isBatchFetching = false;
+let observerInitialized = false;
+let mutationDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Translates input placeholders in the DOM to ensure complete coverage
@@ -311,8 +383,11 @@ export function translateDomPlaceholders(targetLang: string): void {
       return;
     }
 
-    if (BHASHINI_UI_DICTIONARY[orig] && BHASHINI_UI_DICTIONARY[orig][bhashiniCode]) {
-      el.placeholder = BHASHINI_UI_DICTIONARY[orig][bhashiniCode];
+    const directHit =
+      BHASHINI_UI_DICTIONARY[orig]?.[targetLang] ||
+      BHASHINI_UI_DICTIONARY[orig]?.[bhashiniCode];
+    if (directHit) {
+      el.placeholder = directHit;
       return;
     }
 
@@ -339,15 +414,15 @@ export function translateDomPlaceholders(targetLang: string): void {
 }
 
 /**
- * Translates visible DOM text nodes matching the Bhashini vocabulary
+ * Translates visible DOM text nodes matching the Bhashini vocabulary and returns uncached strings
  */
-export function translateDomTextNodes(targetLang: string): void {
-  if (typeof document === 'undefined') return;
+export function translateDomTextNodes(targetLang: string): string[] {
+  if (typeof document === 'undefined' || !document.body) return [];
 
   const bhashiniCode = BHASHINI_LANGUAGE_MAP[targetLang] || targetLang;
   const isEnglish = targetLang === 'en' || bhashiniCode === 'en';
+  const missingTexts = new Set<string>();
 
-  // Walk text elements
   const walker = document.createTreeWalker(
     document.body,
     NodeFilter.SHOW_TEXT,
@@ -358,10 +433,9 @@ export function translateDomTextNodes(targetLang: string): void {
         }
         const parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
-        
-        // Skip code, pre, script, style, material icons
+
         const tag = parent.tagName.toLowerCase();
-        if (['script', 'style', 'code', 'pre', 'noscript'].includes(tag)) {
+        if (['script', 'style', 'code', 'pre', 'noscript', 'svg', 'path'].includes(tag)) {
           return NodeFilter.FILTER_REJECT;
         }
         if (
@@ -382,18 +456,14 @@ export function translateDomTextNodes(targetLang: string): void {
   }
 
   textNodes.forEach((node) => {
-    const parent = node.parentElement;
-    if (!parent) return;
+    const currentText = (node.textContent || '').trim();
+    if (!currentText) return;
 
-    const trimmed = (node.textContent || '').trim();
-    if (!trimmed) return;
-
-    // Save original English text
-    if (!parent.hasAttribute('data-bhashini-orig')) {
-      parent.setAttribute('data-bhashini-orig', trimmed);
+    if (!originalNodeTextMap.has(node)) {
+      originalNodeTextMap.set(node, currentText);
     }
 
-    const orig = parent.getAttribute('data-bhashini-orig') || trimmed;
+    const orig = originalNodeTextMap.get(node) || currentText;
 
     if (isEnglish) {
       if (node.textContent !== orig) {
@@ -402,11 +472,25 @@ export function translateDomTextNodes(targetLang: string): void {
       return;
     }
 
-    // Check direct match in UI dictionary
-    if (BHASHINI_UI_DICTIONARY[orig] && BHASHINI_UI_DICTIONARY[orig][bhashiniCode]) {
-      node.textContent = BHASHINI_UI_DICTIONARY[orig][bhashiniCode];
+    const translated =
+      BHASHINI_UI_DICTIONARY[orig]?.[targetLang] ||
+      BHASHINI_UI_DICTIONARY[orig]?.[bhashiniCode];
+
+    if (translated) {
+      if (node.textContent !== translated) {
+        node.textContent = translated;
+      }
+    } else if (
+      orig.length >= 2 &&
+      orig.length <= 160 &&
+      /[A-Za-z]{2,}/.test(orig) &&
+      !/^(https?:\/\/|XXXX|[0-9\s.,₹%+-]+$)/.test(orig)
+    ) {
+      missingTexts.add(orig);
     }
   });
+
+  return Array.from(missingTexts);
 }
 
 /**
@@ -423,9 +507,37 @@ export function purgeLegacyTranslationCookies(): void {
         document.cookie = `googtrans=; ${past} path=/; domain=.${window.location.hostname};`;
       }
     }
-  } catch (e) {
+  } catch {
     // ignore
   }
+}
+
+/**
+ * Initialize a debounced MutationObserver so newly mounted tabs/modals automatically translate
+ */
+function ensureMutationObserver(): void {
+  if (observerInitialized || typeof window === 'undefined' || typeof MutationObserver === 'undefined') {
+    return;
+  }
+  if (!document.body) return;
+
+  observerInitialized = true;
+  const observer = new MutationObserver(() => {
+    if (activeTargetLang === 'en') return;
+    if (mutationDebounceTimer) clearTimeout(mutationDebounceTimer);
+    mutationDebounceTimer = setTimeout(() => {
+      translateDomPlaceholders(activeTargetLang);
+      const missing = translateDomTextNodes(activeTargetLang);
+      if (missing.length > 0) {
+        fetchMissingTranslations(activeTargetLang, missing);
+      }
+    }, 180);
+  });
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+  });
 }
 
 /**
@@ -435,51 +547,68 @@ export function purgeLegacyTranslationCookies(): void {
  * @param triggerReload Optional boolean (retained for backward compatibility)
  */
 export function applyPageTranslation(targetLang: string, _triggerReload = false): void {
-  const bhashiniCode = BHASHINI_LANGUAGE_MAP[targetLang] || targetLang;
+  activeTargetLang = targetLang || 'en';
+  const bhashiniCode = BHASHINI_LANGUAGE_MAP[activeTargetLang] || activeTargetLang;
 
   try {
-    localStorage.setItem('janai_selected_lang', targetLang);
+    localStorage.setItem('janai_selected_lang', activeTargetLang);
     localStorage.setItem('bhashini_selected_lang', bhashiniCode);
-    localStorage.setItem('janai_gt_code', bhashiniCode); // backward compatibility
+    localStorage.setItem('janai_gt_code', bhashiniCode);
   } catch (e) {
     console.warn('localStorage error in applyPageTranslation', e);
   }
 
-  // Purge any legacy third-party translation cookies
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.lang = activeTargetLang;
+  }
+
   purgeLegacyTranslationCookies();
+  ensureMutationObserver();
 
-  // Translate placeholders and text nodes
-  translateDomPlaceholders(targetLang);
-  translateDomTextNodes(targetLang);
+  translateDomPlaceholders(activeTargetLang);
+  const missing = translateDomTextNodes(activeTargetLang);
 
-  // Dispatch events for React components and UI
-  window.dispatchEvent(
-    new CustomEvent('bhashini_language_changed', {
-      detail: { lang: targetLang, bhashiniCode }
-    })
-  );
-  window.dispatchEvent(
-    new CustomEvent('janai_language_changed', {
-      detail: { lang: targetLang, gtCode: bhashiniCode }
-    })
-  );
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('bhashini_language_changed', {
+        detail: { lang: activeTargetLang, bhashiniCode }
+      })
+    );
+    window.dispatchEvent(
+      new CustomEvent('janai_language_changed', {
+        detail: { lang: activeTargetLang, gtCode: bhashiniCode }
+      })
+    );
 
-  // If dynamic translation from server is required for non-English languages,
-  // we do an asynchronous batch pre-fetch in background
-  if (targetLang !== 'en' && typeof window !== 'undefined') {
-    fetchMissingTranslations(targetLang);
+    if (activeTargetLang !== 'en' && missing.length > 0) {
+      fetchMissingTranslations(activeTargetLang, missing);
+    }
   }
 }
 
 /**
- * Background helper to fetch dynamic strings from Bhashini batch API if needed
+ * Background helper to fetch dynamic strings from Bhashini batch API and apply them to the live DOM
  */
-async function fetchMissingTranslations(targetLang: string): Promise<void> {
-  try {
-    const candidateTexts = ['Apply Now', 'View Details', 'Check Eligibility', 'Save Scheme'];
-    const missing = candidateTexts.filter((t) => !BHASHINI_UI_DICTIONARY[t]?.[targetLang]);
-    if (missing.length === 0) return;
+async function fetchMissingTranslations(targetLang: string, candidateTexts?: string[]): Promise<void> {
+  if (isBatchFetching || targetLang === 'en') return;
 
+  const bhashiniCode = BHASHINI_LANGUAGE_MAP[targetLang] || targetLang;
+  const sourceList = candidateTexts && candidateTexts.length > 0
+    ? candidateTexts
+    : ['Apply Now', 'View Details', 'Check Eligibility', 'Save Scheme'];
+
+  const missing = sourceList
+    .filter(
+      (txt) =>
+        !BHASHINI_UI_DICTIONARY[txt]?.[targetLang] &&
+        !BHASHINI_UI_DICTIONARY[txt]?.[bhashiniCode]
+    )
+    .slice(0, 40);
+
+  if (missing.length === 0) return;
+
+  isBatchFetching = true;
+  try {
     const res = await fetch('/api/bhashini/translate-batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -488,18 +617,26 @@ async function fetchMissingTranslations(targetLang: string): Promise<void> {
 
     if (res.ok) {
       const data = await res.json();
-      if (data.translations) {
+      if (data.translations && typeof data.translations === 'object') {
         Object.entries(data.translations).forEach(([orig, trans]) => {
-          if (!BHASHINI_UI_DICTIONARY[orig]) {
-            BHASHINI_UI_DICTIONARY[orig] = {};
+          if (typeof trans === 'string' && trans.trim()) {
+            if (!BHASHINI_UI_DICTIONARY[orig]) {
+              BHASHINI_UI_DICTIONARY[orig] = {};
+            }
+            BHASHINI_UI_DICTIONARY[orig][targetLang] = trans;
+            BHASHINI_UI_DICTIONARY[orig][bhashiniCode] = trans;
           }
-          BHASHINI_UI_DICTIONARY[orig][targetLang] = trans as string;
         });
-        translateDomTextNodes(targetLang);
+        if (activeTargetLang === targetLang) {
+          translateDomPlaceholders(targetLang);
+          translateDomTextNodes(targetLang);
+        }
       }
     }
   } catch {
-    // Non-blocking
+    // Non-blocking fallback
+  } finally {
+    isBatchFetching = false;
   }
 }
 
@@ -508,8 +645,12 @@ async function fetchMissingTranslations(targetLang: string): Promise<void> {
  */
 export function retriggerPageTranslation(currentLang: string): void {
   if (!currentLang) return;
+  activeTargetLang = currentLang;
   translateDomPlaceholders(currentLang);
-  translateDomTextNodes(currentLang);
+  const missing = translateDomTextNodes(currentLang);
+  if (currentLang !== 'en' && missing.length > 0) {
+    fetchMissingTranslations(currentLang, missing);
+  }
 }
 
 // Auto-clean legacy cookies on module load
