@@ -6,6 +6,3 @@ coverage/
 *.log
 .env*
 !.env.example
-.yoho/secrets
-.yoho/secrets.*
-!.yoho/secrets.example
